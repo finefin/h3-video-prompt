@@ -13,7 +13,7 @@ Clone into `ComfyUI/custom_nodes` and restart ComfyUI:
 
 ```bash
 cd ComfyUI/custom_nodes
-git clone <this repo> h3-video-prompt
+git clone https://github.com/finefin/h3-video-prompt
 ```
 
 Add **H3 Video Prompt Editor** (category `MiniMax/H3`). The whole editor lives inside the node.
