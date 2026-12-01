@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H3 Video Prompt Generator</title>
+<style>
+  :root {
+    --bg: #111317; --panel: #191c22; --panel2: #20242c; --line: #2c313b;
+    --text: #e6e8ec; --muted: #8b93a1; --accent: #f2a541; --accent2: #5fb3b3;
+    --danger: #e06c75; --ok: #8fc97a; --radius: 8px;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
+  header h1 span { color: var(--accent); }
+  header .spacer { flex: 1; }
+  @media (max-width: 700px) { header { flex-wrap: wrap; gap: 8px; position: static; } header .spacer { display: none; } .output-col { position: static; } }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: #1a1205; border-color: var(--accent); font-weight: 600; }
+  button.ghost { background: transparent; }
+  button.danger:hover { border-color: var(--danger); color: var(--danger); }
+  button.small { padding: 2px 8px; font-size: 12px; }
+  input, select, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+  textarea { resize: vertical; min-height: 60px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent2); }
+  label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 4px; }
+  .layout { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(380px, 1fr); gap: 16px; padding: 16px 20px 40px; }
+  @media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
+  .layout > * { min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .spacer { flex: 1; }
+  .card.foldable > h2 { cursor: pointer; user-select: none; margin: -4px -6px 2px; padding: 4px 6px; border-radius: 6px; }
+  .card.foldable > h2:hover { background: var(--panel2); }
+  .card.foldable > h2:focus-visible { outline: 2px solid var(--accent2); }
+  .card.foldable > h2::before { content: "▾"; display: inline-block; width: 12px; font-size: 13px; transition: transform .15s; }
+  .card.foldable.collapsed > h2::before { transform: rotate(-90deg); }
+  .card.foldable.collapsed > h2 { margin-bottom: -4px; }
+  .card.foldable.collapsed > :not(h2), .card.foldable.collapsed > h2 button { display: none; }
+  .fold-info { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); opacity: 0; }
+  .card.foldable.collapsed .fold-info { opacity: 1; }
+  .row { display: grid; gap: 10px; }
+  .row.c2 { grid-template-columns: 1fr 1fr; }
+  .row.c3 { grid-template-columns: 1fr 1fr 1fr; }
+  .row.c4 { grid-template-columns: repeat(4, 1fr); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .warn { color: var(--accent); font-size: 12px; }
+  .err { color: var(--danger); }
+
+  /* Timeline */
+  .timeline-wrap { grid-column: 1 / -1; }
+  .ruler { position: relative; height: 18px; font: 10px var(--mono); color: var(--muted); margin-bottom: 2px; }
+  .ruler span { position: absolute; transform: translateX(-50%); }
+  .ruler span::after { content: ""; position: absolute; left: 50%; top: 13px; height: 5px; border-left: 1px solid var(--line); }
+  .track { position: relative; display: flex; height: 64px; background: repeating-linear-gradient(45deg, #15181d, #15181d 6px, #1a1d23 6px, #1a1d23 12px); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; user-select: none; }
+  .clip { position: relative; height: 100%; border-right: 2px solid var(--bg); padding: 6px 8px; cursor: pointer; overflow: hidden; color: #10131a; min-width: 6px; }
+  .clip .t { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .clip .d { font: 11px var(--mono); opacity: .8; white-space: nowrap; }
+  .clip .who { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+  .clip.sel { outline: 2px solid #fff; outline-offset: -2px; }
+  .clip.over { background-image: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(224,108,117,.5) 5px, rgba(224,108,117,.5) 10px) !important; }
+  .handle { position: absolute; top: 0; right: -5px; width: 10px; height: 100%; cursor: ew-resize; z-index: 2; }
+  .handle:hover, .handle.drag { background: rgba(255,255,255,.35); }
+  .limit { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--danger); pointer-events: none; z-index: 3; }
+  .tl-bar { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .tl-status { font: 12px var(--mono); color: var(--muted); }
+
+  /* Cast */
+  .person { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-top: 10px; background: var(--panel2); }
+  .person-head { display: flex; gap: 8px; align-items: center; }
+  .tagchip { font: 12px var(--mono); background: var(--bg); border: 1px solid var(--accent2); color: var(--accent2); border-radius: 4px; padding: 1px 6px; cursor: pointer; white-space: nowrap; }
+  .tagchip:hover { background: var(--accent2); color: var(--bg); }
+  .tag-input { font-family: var(--mono); color: var(--accent2); max-width: 160px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+  /* Scenes */
+  .scene-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  .scene-tabs button.sel { border-color: var(--accent); color: var(--accent); }
+  .dlg { display: grid; grid-template-columns: 140px 1fr auto auto; gap: 6px; align-items: center; margin-top: 6px; }
+  .dlg label { margin: 0; display: flex; gap: 4px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 12px; }
+  .dlg input[type=checkbox] { width: auto; }
+  .tag-problem { margin-top: 4px; }
+
+  /* Output */
+  .output-col { position: sticky; top: 64px; align-self: start; }
+  .output { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; max-height: calc(100vh - 230px); overflow: auto; }
+  .output p { margin: 0 0 12px; line-height: 1.6; }
+  .output p:last-child { margin-bottom: 0; }
+  .output .ts { color: var(--accent); font-family: var(--mono); font-size: 13px; }
+  .output .tg { color: var(--accent2); font-family: var(--mono); font-size: 13px; }
+  .output .lbl { color: var(--muted); }
+  .out-meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; font: 12px var(--mono); color: var(--muted); }
+  .out-meta .spacer { flex: 1; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ok); color: #111; padding: 6px 14px; border-radius: 6px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .segmented { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .segmented button { flex: 1; border: 0; border-radius: 0; background: var(--bg); color: var(--muted); padding: 7px 10px; }
+  .segmented button + button { border-left: 1px solid var(--line); }
+  .segmented button.on { background: var(--accent); color: #1a1205; font-weight: 600; }
+  .mode-panel { display: none; margin-top: 4px; padding: 2px 12px 12px; border-left: 2px solid var(--accent); background: var(--panel2); border-radius: 0 6px 6px 0; }
+  .mode-panel.show { display: block; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  details ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>H3</span> Video Prompt Generator <small style="color:var(--muted);font-weight:400">· MiniMax Hailuo 3.0</small></h1>
+  <div class="spacer"></div>
+  <button class="ghost" id="btnExport" title="Download project as JSON">Export</button>
+  <button class="ghost" id="btnImport" title="Load project JSON">Import</button>
+  <button class="ghost" id="btnExample" title="Replace the current project with the example project">Load example</button>
+  <button class="danger" id="btnReset" title="Remove all settings, persons and scenes and start a new empty project">Clear all</button>
+  <input type="file" id="fileImport" accept="application/json,.json" hidden>
+</header>
+
+<div class="layout">
+  <!-- TIMELINE -->
+  <div class="card timeline-wrap">
+    <h2>Timeline <span class="spacer"></span><span class="tl-status" id="tlStatus"></span></h2>
+    <div class="ruler" id="ruler"></div>
+    <div class="track" id="track"></div>
+    <div class="tl-bar">
+      <button class="primary" id="btnAddScene">+ Add scene</button>
+      <button id="btnFit" title="Scale all scene durations proportionally so they add up to the total duration">Fit scenes to total</button>
+      <span class="hint">Click a clip to edit it · drag a clip's right edge to change its length (0.5 s steps)</span>
+    </div>
+  </div>
+
+  <!-- EDITOR COLUMN -->
+  <div>
+    <div class="card foldable" data-fold="settings">
+      <h2>Video settings <span class="fold-info" id="settingsInfo"></span></h2>
+      <div class="row c3">
+        <div><label for="gDuration">Total duration (s)</label><input type="number" id="gDuration" min="1" max="60" step="0.5"></div>
+        <div><label for="gAspect">Aspect ratio</label>
+          <select id="gAspect"><option>16:9</option><option>21:9</option><option>4:3</option><option>1:1</option><option>3:4</option><option>9:16</option></select></div>
+        <div><label for="gTimeFormat">Timestamp format</label>
+          <select id="gTimeFormat">
+            <option value="range">[0 to 3 seconds]</option>
+            <option value="shot">[Shot 2] At 00:03.000</option>
+            <option value="none">No timestamps</option>
+          </select></div>
+      </div>
+      <div class="hint" id="durHint"></div>
+      <label for="gMode">Input mode</label>
+      <div class="segmented" id="gMode">
+        <button data-mode="t2v">Text → video</button>
+        <button data-mode="i2v">Image → video</button>
+        <button data-mode="v2v">Video → video</button>
+      </div>
+      <div class="mode-panel" id="panelI2V">
+        <div class="row c3">
+          <div><label for="gImgUse">Image is used as</label>
+            <select id="gImgUse">
+              <option value="first">First frame</option>
+              <option value="firstlast">First + last frame</option>
+              <option value="ref">Reference (look / characters)</option>
+            </select></div>
+          <div><label for="gImgLabel">Image name</label><input id="gImgLabel" placeholder="Image 1"></div>
+          <div id="lastWrap"><label for="gLastLabel">Last-frame image</label><input id="gLastLabel" placeholder="Image 2"></div>
+        </div>
+      </div>
+      <div class="mode-panel" id="panelV2V">
+        <div class="row c2">
+          <div><label for="gVidUse">Video is used for</label>
+            <select id="gVidUse">
+              <option value="edit">Edit / restyle the video</option>
+              <option value="motion">Motion &amp; camera reference</option>
+              <option value="extend">Extend (continue after it)</option>
+            </select></div>
+          <div><label for="gVidLabel">Video name</label><input id="gVidLabel" placeholder="Video 1"></div>
+        </div>
+      </div>
+      <div class="mode-panel" id="panelKeep">
+        <label for="gPreserve">Keep unchanged from the input</label>
+        <input id="gPreserve" placeholder="e.g. the woman's face and coat, the street layout, the lighting">
+      </div>
+      <div class="hint" id="modeHint"></div>
+      <label for="gStyle">Visual style</label>
+      <input id="gStyle" placeholder="Cinematic realism, shallow depth of field, fine film grain, warm practical lighting">
+      <div class="row c2">
+        <div><label for="gSoundscape">Overall soundscape</label><textarea id="gSoundscape" rows="2" placeholder="Rain on pavement, distant traffic"></textarea></div>
+        <div><label for="gMusic">Music</label><textarea id="gMusic" rows="2" placeholder="Low synth pad, slow tempo, builds slightly toward the end"></textarea></div>
+      </div>
+      <label for="gAvoid">Constraints / avoid</label>
+      <input id="gAvoid" placeholder="No subtitles, no watermarks, no on-screen text">
+      <label for="gTagMode">Character tags in prompt</label>
+      <select id="gTagMode">
+        <option value="expand">Expand: full description on first mention, short name afterwards</option>
+        <option value="cast">Keep tags: add a character list, use &lt;tags&gt; in scenes</option>
+      </select>
+    </div>
+
+    <div class="card foldable" data-fold="cast">
+      <h2>Cast <span class="fold-info" id="castInfo"></span><span class="spacer"></span></h2>
+      <div class="row" style="grid-template-columns: 1fr auto;">
+        <input id="newRole" placeholder="Role for new person, e.g. woman, policeman, child">
+        <button class="primary" id="btnAddPerson">+ Add person</button>
+      </div>
+      <div class="hint">Each person gets a tag like <code>&lt;woman1&gt;</code>. Use the tag anywhere in scene text. Renaming a tag updates all scenes.</div>
+      <div id="cast"></div>
+    </div>
+
+    <div class="card foldable" data-fold="scene" id="sceneCard">
+      <h2>Scene editor <span class="fold-info" id="sceneInfo"></span><span class="spacer"></span>
+        <button class="small" id="btnUp" title="Move scene earlier">◀</button>
+        <button class="small" id="btnDown" title="Move scene later">▶</button>
+        <button class="small" id="btnDup">Duplicate</button>
+        <button class="small danger" id="btnDel">Delete</button>
+      </h2>
+      <div class="scene-tabs" id="sceneTabs"></div>
+      <div id="sceneEditor"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>H3 prompting tips used by this generator</summary>
+        <ul>
+          <li>H3 renders 5–15 s clips with native audio; budget 2–3 beats per clip and one main action per shot.</li>
+          <li>Structure: subject + action + environment + camera + timing + style + audio.</li>
+          <li>Image → video: say the image is the first frame and spend words on motion, not on re-describing what the image already shows. Give every input a job ("Video 1 for camera movement only").</li>
+          <li>Timestamped shots (<code>[0 to 3 seconds]</code> or <code>[Shot 2] At 00:03.000</code>) make multi-shot order explicit. Test which form works best for you.</li>
+          <li>Describe camera moves in plain language with direction, range and speed ("the camera pushes in slowly").</li>
+          <li>Repeat identity anchors (face, hair, clothing) and ask for them to stay identical across shots.</li>
+          <li>Define sound: ambience, action sounds, music, and dialogue in quotes with a speaker. Undefined audio still gets generated.</li>
+          <li>Prefer concrete motion and lighting over empty words like "masterpiece" or "8K". Prompt limit is about 7,000 characters.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <!-- OUTPUT COLUMN -->
+  <div class="output-col">
+    <div class="card">
+      <h2>Generated prompt <span class="spacer"></span>
+        <button class="small" id="btnCopy">Copy</button>
+      </h2>
+      <div class="output" id="output"></div>
+      <div class="out-meta"><span id="charCount"></span><span class="spacer"></span><span id="outWarn" class="warn"></span></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast">Copied</div>
+
+<script>
+(() => {
+  const STORE = 'h3-video-prompt-v1';
+  const COLORS = ['#f2a541', '#5fb3b3', '#c594c5', '#8fc97a', '#6699cc', '#e9967a', '#d4bf6a', '#7fb5a0'];
+
+  const SHOTS = ['', 'extreme wide shot', 'wide shot', 'full shot', 'medium shot', 'medium close-up', 'close-up', 'extreme close-up', 'over-the-shoulder shot', 'POV shot', 'overhead shot', 'low-angle shot', 'high-angle shot', 'two-shot', 'insert shot'];
+  const MOVES = {
+    '': '', 'static': 'holds static', 'push in': 'pushes in', 'pull out': 'pulls out',
+    'pan left': 'pans left', 'pan right': 'pans right', 'tilt up': 'tilts up', 'tilt down': 'tilts down',
+    'truck left': 'trucks left', 'truck right': 'trucks right', 'tracking': 'tracks alongside the subject',
+    'follow': 'follows behind the subject', 'orbit': 'orbits around the subject', 'arc': 'arcs around the subject',
+    'crane up': 'cranes up', 'crane down': 'cranes down', 'zoom in': 'zooms in', 'zoom out': 'zooms out',
+    'dolly zoom': 'performs a dolly zoom', 'handheld': 'is handheld with subtle shake', 'rack focus': 'racks focus',
+  };
+  const SPEEDS = { '': '', slow: 'slowly', steady: 'steadily', fast: 'quickly' };
+  const TRANSITIONS = { cut: 'Cut to', 'match cut': 'Match cut to', 'whip pan': 'Whip pan to', 'smash cut': 'Smash cut to', continuous: 'Continuing in the same take,' };
+
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const round = n => Math.round(n * 2) / 2;
+  const fmtS = n => (Math.round(n * 100) / 100).toString();
+  const fmtTC = n => { const m = Math.floor(n / 60), s = n - m * 60; return `${String(m).padStart(2, '0')}:${s.toFixed(3).padStart(6, '0')}`; };
+  const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  const sentence = s => { s = (s || '').trim(); if (!s) return ''; s = cap(s); return /[.!?…"')\]]$/.test(s) ? s : s + '.'; };
+  const TAG_RE = /<([a-zA-Z][\w-]*)>/g;
+
+  const DEFAULTS = () => ({
+    duration: 10, aspect: '16:9', timeFormat: 'range', tagMode: 'expand',
+    mode: 't2v', imgUse: 'first', imgLabel: 'Image 1', lastLabel: 'Image 2', vidUse: 'edit', vidLabel: 'Video 1', preserve: '',
+    style: '', soundscape: '', music: '', avoid: '', persons: [], scenes: [],
+  });
+  function sample() {
+    const w = uid(), p = uid();
+    return {
+      ...DEFAULTS(),
+      style: 'Cinematic realism, shallow depth of field, fine film grain, neon and wet-asphalt reflections',
+      soundscape: 'Steady rain, distant traffic hiss, occasional siren far away',
+      music: 'Low synth pad, slow tempo, a single piano note enters in the last shot',
+      avoid: 'No subtitles, no watermarks, no on-screen text',
+      persons: [
+        { id: w, tag: 'woman1', name: 'the woman', desc: 'a woman in her early 30s with shoulder-length black hair, a red wool coat and silver hoop earrings', voice: 'a calm, low voice', ref: '' },
+        { id: p, tag: 'policeman1', name: 'the policeman', desc: 'a tall policeman in his 50s with a grey moustache, wearing a dark rain-soaked uniform and peaked cap', voice: 'a gravelly, tired voice', ref: '' },
+      ],
+      scenes: [
+        { id: uid(), title: 'Arrival', duration: 3.5, shot: 'wide shot', move: 'push in', speed: 'slow', camNote: '', location: 'a rain-soaked city street at night, neon signs reflecting in puddles', action: '<woman1> hurries along the sidewalk, glancing back over her shoulder.', dialogue: [], sound: 'Quick footsteps splashing through puddles', transition: 'cut' },
+        { id: uid(), title: 'Stopped', duration: 3.5, shot: 'medium shot', move: 'static', speed: '', camNote: '', location: '', action: '<policeman1> steps out of a doorway into her path and raises a hand. <woman1> stops abruptly.', dialogue: [{ speaker: p, text: 'Evening. Bit late to be out in this.', vo: false }], sound: 'Rain drumming on his cap', transition: 'cut' },
+        { id: uid(), title: 'Answer', duration: 3, shot: 'close-up', move: 'push in', speed: 'slow', camNote: 'rack focus from the rain to her face', location: '', action: '<woman1> wipes rain from her face and forces a small smile.', dialogue: [{ speaker: w, text: 'I was just heading home.', vo: false }], sound: '', transition: 'cut' },
+      ],
+    };
+  }
+  function empty() {
+    return { ...DEFAULTS(), scenes: [newScene(10)] };
+  }
+  function newScene(d) { return { id: uid(), title: '', duration: d, shot: '', move: '', speed: '', camNote: '', location: '', action: '', dialogue: [], sound: '', transition: 'cut' }; }
+
+  let state;
+  try { const saved = JSON.parse(localStorage.getItem(STORE)); state = saved ? { ...DEFAULTS(), ...saved } : sample(); } catch { state = sample(); }
+  let selId = state.scenes[0]?.id;
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* storage unavailable: keep working in memory */ } };
+
+  const personById = id => state.persons.find(p => p.id === id);
+  const personByTag = t => state.persons.find(p => p.tag.toLowerCase() === t.toLowerCase());
+  const sel = () => state.scenes.find(s => s.id === selId);
+  const sceneStarts = () => { let t = 0; return state.scenes.map(s => { const st = t; t += +s.duration || 0; return st; }); };
+  const sumDur = () => state.scenes.reduce((a, s) => a + (+s.duration || 0), 0);
+  const colorOf = i => COLORS[i % COLORS.length];
+
+  // ---------- PROMPT GENERATION ----------
+  function buildPrompt() {
+    const mode = state.tagMode;
+    const seen = new Set();
+    // returns {html, text}
+    const usesRefs = state.mode !== 't2v';
+    const ref = p => usesRefs && p.ref ? ` (matching ${p.ref})` : '';
+    const personText = (p, first) => {
+      if (mode === 'cast') return { text: `<${p.tag}>`, html: `<span class="tg">&lt;${esc(p.tag)}&gt;</span>` };
+      let t;
+      if (!first) t = p.name || p.desc || p.tag;
+      else if (usesRefs && p.ref) t = `${p.name || p.tag} from ${p.ref}`; // identity comes from the input, no re-description
+      else t = p.desc || p.name || p.tag;
+      return { text: t, html: esc(t) };
+    };
+    const expand = str => {
+      let text = '', html = '', last = 0;
+      str.replace(TAG_RE, (m, tag, idx) => {
+        text += str.slice(last, idx); html += esc(str.slice(last, idx));
+        const p = personByTag(tag);
+        if (!p) { text += m; html += `<span class="err">${esc(m)}</span>`; }
+        else {
+          const first = !seen.has(p.id); seen.add(p.id); let r = personText(p, first);
+          if (mode !== 'cast' && /(^|[.!?]["”]?\s+)$/.test(text)) r = { text: cap(r.text), html: esc(cap(r.text)) };
+          text += r.text; html += r.html;
+        }
+        last = idx + m.length; return m;
+      });
+      text += str.slice(last); html += esc(str.slice(last));
+      return { text, html };
+    };
+    // first letter capitalisation after expansion
+    const capPair = (o) => {
+      if (!o.text) return o;
+      const i = o.html.search(/[^\s<]|<span class="tg">/);
+      if (o.html.startsWith('<span')) return o; // tag stays as tag
+      return { text: cap(o.text), html: o.html.slice(0, i) + o.html.charAt(i).toUpperCase() + o.html.slice(i + 1) };
+    };
+    const sent = (o) => { // turn expanded pair into sentence
+      const t = o.text.trim(); if (!t) return { text: '', html: '' };
+      const end = /[.!?…"')\]]$/.test(t) ? '' : '.';
+      const c = capPair({ text: t, html: o.html.trim() });
+      return { text: c.text + end, html: c.html + end };
+    };
+    const plain = s => ({ text: s, html: esc(s) });
+    const join = parts => {
+      parts = parts.filter(p => p && p.text);
+      return { text: parts.map(p => p.text).join(' '), html: parts.map(p => p.html).join(' ') };
+    };
+
+    const paras = [];
+    const total = +state.duration || 0;
+    const n = state.scenes.length;
+
+    // Intro paragraph
+    const intro = [];
+    const img = state.imgLabel.trim() || 'Image 1', last = state.lastLabel.trim() || 'Image 2', vid = state.vidLabel.trim() || 'Video 1';
+    let inputSentence = '', aspectFromInput = false;
+    if (state.mode === 'i2v') {
+      if (state.imgUse === 'first') { inputSentence = `Use ${img} as the first frame and animate from it, keeping its composition, characters, lighting and style at the start.`; aspectFromInput = true; }
+      else if (state.imgUse === 'firstlast') { inputSentence = `Use ${img} as the first frame and ${last} as the last frame; the video moves naturally from one to the other.`; aspectFromInput = true; }
+      else inputSentence = `Use ${img} as the visual reference for the characters, setting and overall look.`;
+    } else if (state.mode === 'v2v') {
+      if (state.vidUse === 'edit') { inputSentence = `Edit ${vid}: keep its timing, camera movement and composition, and apply only the changes described below.`; aspectFromInput = true; }
+      else if (state.vidUse === 'motion') inputSentence = `Use ${vid} only as a reference for camera movement and motion rhythm; do not copy its people, setting or visual style.`;
+      else { inputSentence = `Continue seamlessly from the last frame of ${vid}, matching its look, lighting, characters and camera style.`; aspectFromInput = true; }
+    }
+    if (inputSentence) intro.push(plain(inputSentence));
+    if (keepApplies() && state.preserve.trim()) intro.push(plain(`Keep unchanged: ${state.preserve.trim().replace(/[.]$/, '')}.`));
+    if (state.style.trim()) intro.push(plain(sentence(state.style)));
+    intro.push(plain(`A ${fmtS(total)}-second ${aspectFromInput ? '' : state.aspect + ' '}${state.mode === 'v2v' && state.vidUse === 'extend' ? 'continuation' : 'video'}${n > 1 ? ` told in ${n} shots` : ''}.`));
+    const used = state.persons.filter(p => state.scenes.some(s => (s.action + ' ' + s.location + ' ' + s.camNote + ' ' + s.sound).match(new RegExp(`<${p.tag}>`, 'i')) || s.dialogue.some(d => d.speaker === p.id)));
+    if (used.length) intro.push(plain(`Keep each character's face, hair and clothing identical in every shot.`));
+    paras.push(intro.length ? join(intro) : null);
+
+    // Cast paragraph
+    if (mode === 'cast' && used.length) {
+      const items = used.map(p => {
+        const bits = [p.desc || p.name];
+        if (p.voice) bits.push(`speaks with ${p.voice}`);
+        return { text: `<${p.tag}> is ${bits.join(' and ')}${ref(p)}.`, html: `<span class="tg">&lt;${esc(p.tag)}&gt;</span> is ${esc(bits.join(' and '))}${esc(ref(p))}.` };
+      });
+      paras.push(join([{ text: 'Characters:', html: '<span class="lbl">Characters:</span>' }, ...items]));
+    }
+
+    // Scenes
+    const starts = sceneStarts();
+    const spoken = new Set();
+    state.scenes.forEach((s, i) => {
+      const st = starts[i], en = st + (+s.duration || 0);
+      const parts = [];
+      let prefix = '';
+      if (state.timeFormat === 'range') prefix = `[${fmtS(st)} to ${fmtS(en)} seconds]`;
+      else if (state.timeFormat === 'shot') prefix = `[Shot ${i + 1}]` + (i > 0 ? ` At ${fmtTC(st)},` : '');
+      if (prefix) parts.push({ text: prefix, html: `<span class="ts">${esc(prefix)}</span>` });
+
+      // shot + transition
+      let shotTxt = '';
+      const lowerStart = state.timeFormat === 'shot' && i > 0; // after "At 00:03.000," continue lowercase
+      if (i > 0 && s.transition && s.transition !== 'continuous') {
+        const tr = TRANSITIONS[s.transition] || 'Cut to';
+        shotTxt = `${tr} ${s.shot ? aOrAn(s.shot) + ' ' + s.shot : 'the next shot'}.`;
+      } else if (i > 0 && s.transition === 'continuous') {
+        shotTxt = s.shot ? `Continuing in the same take, the framing settles into ${aOrAn(s.shot)} ${s.shot}.` : 'Continuing in the same take.';
+      } else if (s.shot) shotTxt = sentence(s.shot);
+      if (shotTxt) { if (lowerStart) shotTxt = shotTxt.charAt(0).toLowerCase() + shotTxt.slice(1); parts.push(plain(shotTxt)); }
+
+      if (s.location.trim()) parts.push(sent(expand(s.location)));
+
+      // camera
+      const mv = MOVES[s.move] || '';
+      if (mv || s.camNote.trim()) {
+        let c = mv ? `The camera ${mv}` : '';
+        if (mv && s.speed && s.move !== 'static' && s.move !== 'handheld') c += ` ${SPEEDS[s.speed]}`;
+        const note = expand(s.camNote.trim());
+        if (c && note.text) parts.push(sent({ text: c + ', ' + note.text, html: esc(c) + ', ' + note.html }));
+        else if (c) parts.push(plain(sentence(c)));
+        else parts.push(sent(note));
+      }
+
+      if (s.action.trim()) parts.push(sent(expand(s.action)));
+
+      // dialogue
+      s.dialogue.filter(d => d.text.trim()).forEach(d => {
+        const p = personById(d.speaker);
+        let who;
+        if (p) {
+          const first = !seen.has(p.id); seen.add(p.id);
+          const r = personText(p, first);
+          who = r;
+          if (p.voice && !spoken.has(p.id) && mode !== 'cast') { who = { text: `${r.text}, with ${p.voice},`, html: `${r.html}, with ${esc(p.voice)},` }; }
+          spoken.add(p.id);
+        } else who = plain('A voice');
+        const vo = d.vo ? ' (voiceover, off-screen)' : '';
+        const line = d.text.trim().replace(/^"|"$/g, '');
+        parts.push(capPair({ text: `${who.text}${vo} says: "${line}"`, html: `${who.html}${esc(vo)} says: “${esc(line)}”` }));
+      });
+
+      if (s.sound.trim()) {
+        const so = sent(expand(s.sound));
+        parts.push({ text: 'Sound: ' + so.text, html: '<span class="lbl">Sound:</span> ' + so.html });
+      }
+      if (i === n - 1 && state.mode === 'i2v' && state.imgUse === 'firstlast') parts.push(plain(`End exactly on the last frame, ${last}.`));
+      if (parts.length > (prefix ? 1 : 0)) paras.push(join(parts)); // skip scenes with nothing filled in
+    });
+
+    // Audio + constraints
+    const out = [];
+    if (state.soundscape.trim()) out.push({ text: 'Overall soundscape: ' + sentence(state.soundscape), html: '<span class="lbl">Overall soundscape:</span> ' + esc(sentence(state.soundscape)) });
+    if (state.music.trim()) out.push({ text: 'Music: ' + sentence(state.music), html: '<span class="lbl">Music:</span> ' + esc(sentence(state.music)) });
+    if (out.length) paras.push(join(out));
+    if (state.avoid.trim()) paras.push(plain(sentence(state.avoid)));
+
+    return paras.filter(p => p && p.text);
+  }
+  const keepApplies = () => state.mode === 'i2v' || (state.mode === 'v2v' && state.vidUse !== 'motion');
+  const aOrAn = w => /^[aeiou]/i.test(w) && !/^(one|uni|eu)/i.test(w) ? 'an' : 'a';
+
+  function renderOutput() {
+    const paras = buildPrompt();
+    $('output').innerHTML = paras.map(p => `<p>${p.html}</p>`).join('') || '<p class="hint">Add scenes to generate a prompt.</p>';
+    const text = paras.map(p => p.text).join('\n\n');
+    $('output').dataset.text = text;
+    $('charCount').textContent = `${text.length.toLocaleString()} / 7,000 chars`;
+    $('charCount').style.color = text.length > 7000 ? 'var(--danger)' : '';
+    const warns = [];
+    const unknown = new Set();
+    state.scenes.forEach(s => [s.action, s.location, s.camNote, s.sound].join(' ').replace(TAG_RE, (m, t) => { if (!personByTag(t)) unknown.add(m); }));
+    if (unknown.size) warns.push(`Unknown tags: ${[...unknown].join(', ')}`);
+    const diff = sumDur() - state.duration;
+    if (Math.abs(diff) > 0.001) warns.push(diff > 0 ? `Scenes run ${fmtS(diff)} s over` : `${fmtS(-diff)} s not covered by scenes`);
+    $('outWarn').textContent = warns.join(' · ');
+    updateFoldInfo();
+  }
+
+  // ---------- TIMELINE ----------
+  function renderTimeline() {
+    const total = +state.duration || 0, sum = sumDur();
+    const scale = Math.max(total, sum, 1);
+    // ruler
+    const step = scale <= 20 ? 1 : scale <= 60 ? 5 : 10;
+    let r = '';
+    for (let t = 0; t <= scale + 0.0001; t += step) {
+      if (scale > 12 && step === 1 && t % 2 && t !== 0) continue;
+      r += `<span style="left:${t / scale * 100}%">${t}s</span>`;
+    }
+    $('ruler').innerHTML = r;
+    const starts = sceneStarts();
+    $('track').innerHTML = state.scenes.map((s, i) => {
+      const who = [...new Set((s.action.match(TAG_RE) || []).concat(s.dialogue.map(d => personById(d.speaker) ? `<${personById(d.speaker).tag}>` : '').filter(Boolean)))].join(' ');
+      const over = starts[i] + (+s.duration || 0) > total + 0.001;
+      return `<div class="clip ${s.id === selId ? 'sel' : ''} ${over ? 'over' : ''}" data-id="${s.id}" style="width:${(+s.duration || 0) / scale * 100}%;background:${colorOf(i)}" title="${esc(s.title || 'Scene ' + (i + 1))}">
+        <div class="t">${i + 1}. ${esc(s.title || s.shot || 'Scene')}</div>
+        <div class="d">${fmtS(starts[i])}–${fmtS(starts[i] + (+s.duration || 0))}s · ${fmtS(+s.duration || 0)}s</div>
+        <div class="who">${esc(who)}</div>
+        <div class="handle" data-i="${i}"></div></div>`;
+    }).join('') + (sum > total ? `<div class="limit" style="left:${total / scale * 100}%"></div>` : '');
+    const diff = sum - total;
+    $('tlStatus').innerHTML = `scenes ${fmtS(sum)}s / total ${fmtS(total)}s` + (Math.abs(diff) > 0.001 ? ` · <span class="${diff > 0 ? 'err' : 'warn'}">${diff > 0 ? '+' : ''}${fmtS(diff)}s</span>` : ' · <span style="color:var(--ok)">✓</span>');
+  }
+
+  $('track').addEventListener('mousedown', e => {
+    const h = e.target.closest('.handle');
+    if (h) {
+      e.preventDefault(); e.stopPropagation();
+      const i = +h.dataset.i, s = state.scenes[i];
+      const trackW = $('track').getBoundingClientRect().width;
+      const scale = Math.max(+state.duration, sumDur(), 1);
+      const x0 = e.clientX, d0 = +s.duration;
+      h.classList.add('drag');
+      const move = ev => {
+        const nd = Math.max(0.5, round(d0 + (ev.clientX - x0) / trackW * scale));
+        if (nd !== s.duration) { s.duration = nd; renderTimeline(); renderOutput(); syncDurationInput(); }
+      };
+      const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); save(); renderTimeline(); };
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+      return;
+    }
+    const c = e.target.closest('.clip');
+    if (c) { selId = c.dataset.id; renderTimeline(); renderSceneEditor(); updateFoldInfo(); setFold($('sceneCard'), false); }
+  });
+
+  // ---------- CAST ----------
+  function renderCast() {
+    $('cast').innerHTML = state.persons.map(p => `
+      <div class="person" data-id="${p.id}">
+        <div class="person-head">
+          <span style="color:var(--muted);font-family:var(--mono)">&lt;</span>
+          <input class="tag-input" data-f="tag" value="${esc(p.tag)}" title="Tag (letters, numbers, - or _)">
+          <span style="color:var(--muted);font-family:var(--mono)">&gt;</span>
+          <input data-f="name" value="${esc(p.name)}" placeholder="Short name after first mention, e.g. the woman">
+          <button class="small danger" data-act="del">✕</button>
+        </div>
+        <label>Appearance (identity anchors)</label>
+        <textarea data-f="desc" rows="2" placeholder="a woman in her early 30s with shoulder-length black hair, red wool coat, silver hoop earrings">${esc(p.desc)}</textarea>
+        <div class="row c2">
+          <div><label>Voice</label><input data-f="voice" value="${esc(p.voice)}" placeholder="a calm, low voice"></div>
+          <div><label>Reference (optional)</label><input data-f="ref" value="${esc(p.ref)}" placeholder="Image 1"></div>
+        </div>
+      </div>`).join('') || '<p class="hint">No persons yet.</p>';
+  }
+  $('cast').addEventListener('input', e => {
+    const box = e.target.closest('.person'); if (!box) return;
+    const p = personById(box.dataset.id), f = e.target.dataset.f;
+    if (f === 'tag') {
+      const nt = e.target.value.replace(/[^\w-]/g, '');
+      if (nt !== e.target.value) e.target.value = nt;
+      if (!nt || !/^[a-zA-Z]/.test(nt) || state.persons.some(o => o !== p && o.tag.toLowerCase() === nt.toLowerCase())) { e.target.style.borderColor = 'var(--danger)'; return; }
+      e.target.style.borderColor = '';
+      renameTag(p.tag, nt); p.tag = nt;
+      renderSceneEditor(true);
+    } else p[f] = e.target.value;
+    save(); renderOutput(); renderTimeline();
+  });
+  $('cast').addEventListener('click', e => {
+    if (e.target.dataset.act !== 'del') return;
+    const id = e.target.closest('.person').dataset.id, p = personById(id);
+    if (!confirm(`Remove <${p.tag}>? Its tags remain in scene text and will be flagged.`)) return;
+    state.persons = state.persons.filter(x => x.id !== id);
+    state.scenes.forEach(s => s.dialogue.forEach(d => { if (d.speaker === id) d.speaker = ''; }));
+    save(); renderAll();
+  });
+  function renameTag(oldT, newT) {
+    const re = new RegExp(`<${oldT.replace(/[-]/g, '\\-')}>`, 'gi');
+    state.scenes.forEach(s => ['action', 'location', 'camNote', 'sound'].forEach(f => s[f] = s[f].replace(re, `<${newT}>`)));
+  }
+  $('btnAddPerson').onclick = () => {
+    const role = ($('newRole').value.trim().toLowerCase().replace(/[^\w-]/g, '') || 'person');
+    let n = 1; while (personByTag(role + n)) n++;
+    const ord = ['', '', 'second ', 'third ', 'fourth ', 'fifth '][n] ?? `#${n} `;
+    state.persons.push({ id: uid(), tag: role + n, name: `the ${ord}${role}`, desc: '', voice: '', ref: '' });
+    $('newRole').value = '';
+    save(); renderCast(); renderSceneEditor(true); renderOutput();
+    const boxes = $('cast').querySelectorAll('.person'); boxes[boxes.length - 1]?.querySelector('[data-f=desc]').focus();
+  };
+  $('newRole').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnAddPerson').click(); });
+
+  // ---------- SCENE EDITOR ----------
+  let lastFocused = null;
+  function renderSceneEditor(keepFocus) {
+    $('sceneTabs').innerHTML = state.scenes.map((s, i) => `<button class="small ${s.id === selId ? 'sel' : ''}" data-id="${s.id}" style="border-left:3px solid ${colorOf(i)}">${i + 1}. ${esc(s.title || 'Scene')}</button>`).join('');
+    const s = sel();
+    if (!s) { $('sceneEditor').innerHTML = '<p class="hint">No scene selected. Add one from the timeline.</p>'; return; }
+    const i = state.scenes.indexOf(s);
+    const focusF = keepFocus && document.activeElement?.closest('#sceneEditor') ? document.activeElement.dataset.f : null;
+    const chips = state.persons.map(p => `<span class="tagchip" data-tag="${esc(p.tag)}" title="Insert into the last focused text field">&lt;${esc(p.tag)}&gt;</span>`).join('');
+    const opt = (list, v, labelFn = x => x || '—') => list.map(x => `<option value="${esc(x)}" ${x === v ? 'selected' : ''}>${esc(labelFn(x))}</option>`).join('');
+    $('sceneEditor').innerHTML = `
+      <div class="row c3">
+        <div><label>Title (timeline only)</label><input data-f="title" value="${esc(s.title)}" placeholder="Scene ${i + 1}"></div>
+        <div><label>Duration (s)</label><input type="number" data-f="duration" min="0.5" step="0.5" value="${s.duration}"></div>
+        <div><label>Transition in</label><select data-f="transition" ${i === 0 ? 'disabled title="First scene"' : ''}>${opt(Object.keys(TRANSITIONS), s.transition)}</select></div>
+      </div>
+      <div class="row c3">
+        <div><label>Shot size / angle</label><select data-f="shot">${opt(SHOTS, s.shot)}</select></div>
+        <div><label>Camera movement</label><select data-f="move">${opt(Object.keys(MOVES), s.move)}</select></div>
+        <div><label>Speed</label><select data-f="speed">${opt(Object.keys(SPEEDS), s.speed)}</select></div>
+      </div>
+      <label>Camera notes</label>
+      <input data-f="camNote" value="${esc(s.camNote)}" placeholder="e.g. ending on a tight frame of her hands; rack focus to the background">
+      <label>Setting / environment</label>
+      <input data-f="location" value="${esc(s.location)}" placeholder="a rain-soaked city street at night (leave empty to keep the previous setting)">
+      <label>Action</label>
+      <textarea data-f="action" rows="3" placeholder="<woman1> turns toward the window and smiles.">${esc(s.action)}</textarea>
+      <div class="chips">${chips || '<span class="hint">Add persons in the Cast panel to get tags here.</span>'}</div>
+      <label>Dialogue</label>
+      <div id="dlgList">${s.dialogue.map((d, k) => `
+        <div class="dlg" data-k="${k}">
+          <select data-d="speaker"><option value="">(voice)</option>${state.persons.map(p => `<option value="${p.id}" ${p.id === d.speaker ? 'selected' : ''}>&lt;${esc(p.tag)}&gt;</option>`).join('')}</select>
+          <input data-d="text" value="${esc(d.text)}" placeholder="Spoken line">
+          <label title="Voiceover, speaker off-screen"><input type="checkbox" data-d="vo" ${d.vo ? 'checked' : ''}>VO</label>
+          <button class="small danger" data-dact="del">✕</button>
+        </div>`).join('')}</div>
+      <button class="small" id="btnAddLine" style="margin-top:6px">+ Line</button>
+      <label>Sound for this shot</label>
+      <input data-f="sound" value="${esc(s.sound)}" placeholder="e.g. a door slams, footsteps on gravel">
+    `;
+    if (focusF) { const el = $('sceneEditor').querySelector(`[data-f="${focusF}"]`); el?.focus(); }
+  }
+
+  $('sceneTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { selId = b.dataset.id; renderTimeline(); renderSceneEditor(); updateFoldInfo(); } });
+  $('sceneEditor').addEventListener('focusin', e => { if (e.target.matches('input[type=text], input:not([type]), textarea') && e.target.dataset.f) lastFocused = e.target; });
+  $('sceneEditor').addEventListener('input', e => {
+    const s = sel(); if (!s) return;
+    const f = e.target.dataset.f, d = e.target.dataset.d;
+    if (f) {
+      if (f === 'duration') { const v = parseFloat(e.target.value); if (!(v > 0)) return; s.duration = v; }
+      else s[f] = e.target.value;
+      if (f === 'title') { const tab = $('sceneTabs').querySelector(`[data-id="${s.id}"]`); if (tab) tab.textContent = `${state.scenes.indexOf(s) + 1}. ${s.title || 'Scene'}`; }
+    } else if (d) {
+      const k = +e.target.closest('.dlg').dataset.k;
+      s.dialogue[k][d] = d === 'vo' ? e.target.checked : e.target.value;
+    }
+    save(); renderOutput(); renderTimeline();
+  });
+  $('sceneEditor').addEventListener('change', e => { if (e.target.matches('select, input[type=checkbox]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+  $('sceneEditor').addEventListener('mousedown', e => { if (e.target.classList.contains('tagchip')) e.preventDefault(); });
+  $('sceneEditor').addEventListener('click', e => {
+    const s = sel();
+    if (e.target.classList.contains('tagchip')) {
+      const el = lastFocused && document.body.contains(lastFocused) ? lastFocused : $('sceneEditor').querySelector('[data-f=action]');
+      const ins = `<${e.target.dataset.tag}>`;
+      const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? el.value.length;
+      const pre = el.value.slice(0, a), needSpace = pre && !/\s$/.test(pre) ? ' ' : '';
+      el.value = pre + needSpace + ins + ' ' + el.value.slice(b);
+      const pos = (pre + needSpace + ins + ' ').length;
+      el.focus(); el.setSelectionRange(pos, pos);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (e.target.id === 'btnAddLine') {
+      s.dialogue.push({ speaker: state.persons[0]?.id || '', text: '', vo: false });
+      save(); renderSceneEditor(); renderOutput();
+      const rows = $('dlgList').querySelectorAll('[data-d=text]'); rows[rows.length - 1]?.focus();
+    } else if (e.target.dataset.dact === 'del') {
+      s.dialogue.splice(+e.target.closest('.dlg').dataset.k, 1);
+      save(); renderSceneEditor(); renderOutput(); renderTimeline();
+    }
+  });
+
+  $('btnAddScene').onclick = () => {
+    const rest = state.duration - sumDur();
+    const s = newScene(rest >= 0.5 ? round(Math.min(rest, 5)) : 3);
+    const idx = state.scenes.findIndex(x => x.id === selId);
+    state.scenes.splice(idx >= 0 ? idx + 1 : state.scenes.length, 0, s);
+    selId = s.id; save(); renderAll();
+    $('sceneEditor').querySelector('[data-f=title]').focus();
+  };
+  $('btnDup').onclick = () => {
+    const s = sel(); if (!s) return;
+    const c = JSON.parse(JSON.stringify(s)); c.id = uid(); c.title = s.title ? s.title + ' (copy)' : '';
+    state.scenes.splice(state.scenes.indexOf(s) + 1, 0, c); selId = c.id; save(); renderAll();
+  };
+  $('btnDel').onclick = () => {
+    const s = sel(); if (!s) return;
+    if (!confirm(`Delete scene ${state.scenes.indexOf(s) + 1}?`)) return;
+    const i = state.scenes.indexOf(s); state.scenes.splice(i, 1);
+    selId = state.scenes[Math.min(i, state.scenes.length - 1)]?.id; save(); renderAll();
+  };
+  const moveScene = dir => {
+    const s = sel(); if (!s) return; const i = state.scenes.indexOf(s), j = i + dir;
+    if (j < 0 || j >= state.scenes.length) return;
+    [state.scenes[i], state.scenes[j]] = [state.scenes[j], state.scenes[i]]; save(); renderAll();
+  };
+  $('btnUp').onclick = () => moveScene(-1);
+  $('btnDown').onclick = () => moveScene(1);
+  $('btnFit').onclick = () => {
+    const sum = sumDur(); if (!sum || !state.scenes.length) return;
+    const f = state.duration / sum;
+    state.scenes.forEach(s => s.duration = Math.max(0.5, round(s.duration * f)));
+    // fix rounding remainder on the longest scene
+    const rem = round(state.duration - sumDur());
+    if (rem) { const L = state.scenes.reduce((a, b) => b.duration > a.duration ? b : a); L.duration = Math.max(0.5, L.duration + rem); }
+    save(); renderAll();
+  };
+
+  // ---------- GLOBAL SETTINGS ----------
+  const G = { gDuration: 'duration', gAspect: 'aspect', gTimeFormat: 'timeFormat', gStyle: 'style', gSoundscape: 'soundscape', gMusic: 'music', gAvoid: 'avoid', gTagMode: 'tagMode',
+    gImgUse: 'imgUse', gImgLabel: 'imgLabel', gLastLabel: 'lastLabel', gVidUse: 'vidUse', gVidLabel: 'vidLabel', gPreserve: 'preserve' };
+  function syncGlobals() { for (const [id, k] of Object.entries(G)) $(id).value = state[k]; durHint(); syncMode(); }
+  function syncMode() {
+    const m = state.mode;
+    $('gMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+    $('panelI2V').classList.toggle('show', m === 'i2v');
+    $('panelV2V').classList.toggle('show', m === 'v2v');
+    $('panelKeep').classList.toggle('show', keepApplies());
+    $('lastWrap').style.visibility = state.imgUse === 'firstlast' ? '' : 'hidden';
+    const followsInput = (m === 'i2v' && state.imgUse !== 'ref') || (m === 'v2v' && state.vidUse !== 'motion');
+    $('gAspect').disabled = followsInput;
+    $('gAspect').title = followsInput ? 'The aspect ratio follows the input' : '';
+    $('modeHint').textContent = m === 't2v' ? ''
+      : `Set a person's "Reference" (e.g. ${m === 'i2v' ? 'Image 1' : 'Video 1'}) to name them from the input instead of re-describing them. Upload the files with these names in the tool you use.`;
+  }
+  $('gMode').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.mode = b.dataset.mode; syncMode(); save(); renderOutput();
+  });
+  function syncDurationInput() { const el = $('sceneEditor').querySelector('[data-f=duration]'); if (el && sel()) el.value = sel().duration; }
+  function durHint() {
+    const d = +state.duration;
+    $('durHint').innerHTML = d < 5 || d > 15 ? `<span class="warn">H3 generates 5–15 s per clip. Longer stories need several generations.</span>` : '';
+  }
+  for (const [id, k] of Object.entries(G)) {
+    $(id).addEventListener('input', e => {
+      if (k === 'duration') { const v = parseFloat(e.target.value); if (!(v > 0)) return; state[k] = v; durHint(); }
+      else state[k] = e.target.value;
+      if (k === 'imgUse' || k === 'vidUse') syncMode();
+      save(); renderOutput(); renderTimeline();
+    });
+  }
+
+  // ---------- IO ----------
+  $('btnCopy').onclick = async () => {
+    const t = $('output').dataset.text || '';
+    try { await navigator.clipboard.writeText(t); } catch {
+      const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    const el = $('toast'); el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1200);
+  };
+  $('btnExport').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+    a.download = 'h3-prompt-project.json'; a.click(); URL.revokeObjectURL(a.href);
+  };
+  $('btnImport').onclick = () => $('fileImport').click();
+  $('fileImport').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!Array.isArray(d.scenes) || !Array.isArray(d.persons)) throw new Error('missing scenes/persons');
+      state = Object.assign(empty(), d); selId = state.scenes[0]?.id; save(); renderAll(); syncGlobals();
+    } catch (err) { alert('Could not import: ' + err.message); }
+    e.target.value = '';
+  };
+  const replaceProject = (next, msg) => {
+    if (!confirm(msg)) return;
+    state = next; selId = state.scenes[0]?.id; lastFocused = null; $('newRole').value = '';
+    save(); syncGlobals(); renderAll();
+  };
+  $('btnReset').onclick = () => replaceProject(empty(), 'Clear everything (settings, persons and scenes) and start a new empty project?\n\nThis cannot be undone. Use Export first if you want to keep the current project.');
+  $('btnExample').onclick = () => replaceProject(sample(), 'Replace the current project with the example project?\n\nUse Export first if you want to keep the current project.');
+
+  // ---------- FOLDABLE CARDS ----------
+  const FOLD_KEY = 'h3-video-prompt-folds';
+  let folds = {};
+  try { folds = JSON.parse(localStorage.getItem(FOLD_KEY)) || {}; } catch { /* storage unavailable */ }
+  const setFold = (card, collapsed) => {
+    card.classList.toggle('collapsed', collapsed);
+    card.querySelector(':scope > h2').setAttribute('aria-expanded', String(!collapsed));
+    folds[card.dataset.fold] = collapsed;
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch { /* ignore */ }
+  };
+  document.querySelectorAll('.card.foldable').forEach(card => {
+    const h = card.querySelector(':scope > h2');
+    h.tabIndex = 0; h.setAttribute('role', 'button');
+    h.title = 'Click to fold / unfold';
+    setFold(card, !!folds[card.dataset.fold]);
+    h.addEventListener('click', e => { if (!e.target.closest('button, input, select')) setFold(card, !card.classList.contains('collapsed')); });
+    h.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === h) { e.preventDefault(); setFold(card, !card.classList.contains('collapsed')); } });
+  });
+  function updateFoldInfo() {
+    const modeName = { t2v: 'text → video', i2v: 'image → video', v2v: 'video → video' }[state.mode];
+    $('settingsInfo').textContent = `· ${fmtS(+state.duration || 0)} s · ${modeName}`;
+    $('castInfo').textContent = '· ' + (state.persons.map(p => `<${p.tag}>`).join(' ') || 'no persons');
+    const s = sel();
+    $('sceneInfo').textContent = s ? `· ${state.scenes.indexOf(s) + 1}. ${s.title || 'Scene'} (of ${state.scenes.length})` : '· no scene';
+  }
+
+  function renderAll() { renderTimeline(); renderCast(); renderSceneEditor(); renderOutput(); }
+  syncGlobals(); renderAll();
+})();
+</script>
+</body>
+</html>
