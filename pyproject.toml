@@ -1,0 +1,10 @@
+[project]
+name = "h3-video-prompt"
+description = "Timeline editor node for MiniMax H3 (Hailuo 3.0) video prompts, with reusable character tags, scenes and live prompt preview."
+version = "0.1.0"
+license = { text = "MIT" }
+dependencies = []
+
+[tool.comfy]
+DisplayName = "H3 Video Prompt Editor"
+includes = []
