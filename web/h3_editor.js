@@ -87,7 +87,18 @@
 
   .h3pe .scene-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
   .h3pe .scene-tabs button.sel { border-color: var(--accent); color: var(--accent); }
-  .h3pe .dlg { display: grid; grid-template-columns: 140px 1fr auto auto; gap: 6px; align-items: center; margin-top: 6px; }
+  .h3pe .dlg { display: grid; grid-template-columns: 130px 1fr auto auto auto auto; gap: 6px; align-items: center; margin-top: 6px; }
+  .h3pe .dlg button.emo { font-size: 15px; line-height: 1; padding: 4px 6px; }
+  .h3pe .dlg button.emo.on { border-color: var(--accent); background: var(--bg); }
+  .h3pe .speech-panel { grid-column: 1 / -1; background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 8px 10px 10px; }
+  .h3pe .speech-panel .grp { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 4px; }
+  .h3pe .speech-panel .grp:first-child { margin-top: 0; }
+  .h3pe .speech-panel .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .h3pe .speech-tag { font: 12px var(--mono); background: var(--panel2); border: 1px solid var(--line); color: #d7b6e8; border-radius: 4px; padding: 2px 7px; cursor: pointer; white-space: nowrap; }
+  .h3pe .speech-tag:hover { border-color: #c594c5; background: #2a2231; }
+  .h3pe .speech-tag.exp { border-style: dashed; opacity: .85; }
+  .h3pe .dlg select[data-d=emotion] { width: 112px; }
+  .h3pe .speech-panel .hint { margin-top: 8px; }
   .h3pe .dlg label { margin: 0; display: flex; gap: 4px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 12px; }
   .h3pe .dlg input[type=checkbox] { width: auto; }
 
@@ -98,6 +109,7 @@
   .h3pe .output .ts { color: var(--accent); font-family: var(--mono); font-size: 13px; }
   .h3pe .output .tg { color: var(--accent2); font-family: var(--mono); font-size: 13px; }
   .h3pe .output .lbl { color: var(--muted); }
+  .h3pe .output .st { color: #d7b6e8; font-family: var(--mono); font-size: 13px; }
   .h3pe .out-meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; font: 12px var(--mono); color: var(--muted); }
   .h3pe .out-meta .spacer { flex: 1; }
   .h3pe .toast { position: sticky; bottom: 20px; margin: 0 auto; width: max-content; background: var(--ok); color: #111; padding: 6px 14px; border-radius: 6px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
@@ -205,6 +217,15 @@
           <option value="expand">Expand: full description on first mention, short name afterwards</option>
           <option value="cast">Keep tags: add a character list, use &lt;tags&gt; in scenes</option>
         </select>
+        <div class="row c2">
+          <div><label>Spoken words</label>
+            <select data-r="gSpeech">
+              <option value="quotes">Quotation marks: says: "…"</option>
+              <option value="dtag">d-tags: (S1) says: &lt;d&gt;[English] …&lt;/d&gt;</option>
+            </select></div>
+          <div><label>Dialogue language</label>
+            <select data-r="gLang"><option>English</option><option>German</option><option>French</option><option>Spanish</option></select></div>
+        </div>
       </div>
 
       <div class="card foldable" data-fold="cast">
@@ -270,6 +291,37 @@
   const SPEEDS = { '': '', slow: 'slowly', steady: 'steadily', fast: 'quickly' };
   const TRANSITIONS = { cut: 'Cut to', 'match cut': 'Match cut to', 'whip pan': 'Whip pan to', 'smash cut': 'Smash cut to', continuous: 'Continuing in the same take,' };
   const FOLD_KEY = 'h3-video-prompt-folds';
+  // Delivery tags for spoken lines. wrap: inserted as <tag>…</tag> around the selection.
+  const SPEECH_TAGS = [
+    ['Pauses & breath', [
+      ['pause', 'Short pause'], ['long pause', 'Longer pause'], ['breath', 'Breathing sound'],
+      ['inhale', 'In-breath'], ['exhale', 'Out-breath'], ['catches breath', 'Out of breath'], ['deep breath', 'Calming down'],
+      ['pant', 'Panting'], ['pants', 'Panting'], ['phew', 'Relief'],
+    ]],
+    ['Delivery (wraps the selected words)', [
+      ['i', 'Emphasize 1–4 words', 'wrap'], ['whisper', 'Whisper delivery', 'wrap'], ['humming', 'Humming a tune', 'wrap'],
+      ['softer', 'Quieter delivery'], ['stutter', 'Stutters the words'],
+    ]],
+    ['Reactions & sounds', [
+      ['laughs', 'Laughing'], ['chuckle', 'Chuckling'], ['giggle', 'Giggling'], ['sighs', 'Sigh'], ['gasp', 'Sharp intake'],
+      ['uh', 'Filler / hesitation'], ['mhm', 'Agreement sound'], ['coughs', 'Cough'], ['clears throat', 'Throat clear'],
+      ['sniff', 'Sniffing'], ['smacks lips', 'Lip smack at this point (inserted closed; an unclosed tag makes it happen at the end of the sentence)', 'closed'],
+    ]],
+    // Sounds documented for MiniMax Speech 2.8 (written there as "(groans)") but not on the H3 list: experimental here.
+    ['More sounds (from MiniMax Speech, untested in H3)', [
+      ['groans', 'Groan'], ['snorts', 'Snort'], ['sneezes', 'Sneeze'], ['hissing', 'Hissing sound'],
+      ['burps', 'Burp'], ['emm', 'Thinking filler "emm"'],
+    ], 'exp'],
+  ];
+  // Emotion per spoken line, written as plain words next to the verb (H3 guides: delivery goes outside the <d> tag).
+  // The first seven are MiniMax Speech's documented emotions.
+  const EMOTIONS = {
+    '': '', happy: 'happily', sad: 'sadly', angry: 'angrily', fearful: 'fearfully', disgusted: 'with disgust',
+    surprised: 'in surprise', calm: 'calmly', excited: 'excitedly', nervous: 'nervously', tender: 'tenderly',
+    sarcastic: 'sarcastically', desperate: 'desperately', shouting: 'loudly, shouting', tired: 'wearily',
+  };
+  // Highlight delivery tags and <d> tags inside an escaped spoken line.
+  const hlSpeech = s => esc(s).replace(/&lt;\/?[a-zA-Z][a-zA-Z ]*&gt;/g, m => `<span class="st">${m}</span>`);
 
   const uid = () => Math.random().toString(36).slice(2, 9);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -282,7 +334,7 @@
   const TAG_RE = /<([a-zA-Z][\w-]*)>/g;
 
   const DEFAULTS = () => ({
-    duration: 10, aspect: '16:9', timeFormat: 'range', tagMode: 'expand',
+    duration: 10, aspect: '16:9', timeFormat: 'range', tagMode: 'expand', speechFormat: 'quotes', language: 'English',
     mode: 't2v', imgUse: 'first', imgLabel: 'Image 1', lastLabel: 'Image 2', vidUse: 'edit', vidLabel: 'Video 1', preserve: '',
     style: '', soundscape: '', music: '', avoid: '', persons: [], scenes: [],
   });
@@ -302,8 +354,8 @@
       ],
       scenes: [
         { id: uid(), title: 'Arrival', duration: 3.5, shot: 'wide shot', move: 'push in', speed: 'slow', camNote: '', location: 'a rain-soaked city street at night, neon signs reflecting in puddles', action: '<woman1> hurries along the sidewalk, glancing back over her shoulder.', dialogue: [], sound: 'Quick footsteps splashing through puddles', transition: 'cut' },
-        { id: uid(), title: 'Stopped', duration: 3.5, shot: 'medium shot', move: 'static', speed: '', camNote: '', location: '', action: '<policeman1> steps out of a doorway into her path and raises a hand. <woman1> stops abruptly.', dialogue: [{ speaker: p, text: 'Evening. Bit late to be out in this.', vo: false }], sound: 'Rain drumming on his cap', transition: 'cut' },
-        { id: uid(), title: 'Answer', duration: 3, shot: 'close-up', move: 'push in', speed: 'slow', camNote: 'rack focus from the rain to her face', location: '', action: '<woman1> wipes rain from her face and forces a small smile.', dialogue: [{ speaker: w, text: 'I was just heading home.', vo: false }], sound: '', transition: 'cut' },
+        { id: uid(), title: 'Stopped', duration: 3.5, shot: 'medium shot', move: 'static', speed: '', camNote: '', location: '', action: '<policeman1> steps out of a doorway into her path and raises a hand. <woman1> stops abruptly.', dialogue: [{ speaker: p, text: 'Evening. <pause> Bit late to be out in this.', vo: false }], sound: 'Rain drumming on his cap', transition: 'cut' },
+        { id: uid(), title: 'Answer', duration: 3, shot: 'close-up', move: 'push in', speed: 'slow', camNote: 'rack focus from the rain to her face', location: '', action: '<woman1> wipes rain from her face and forces a small smile.', dialogue: [{ speaker: w, text: '<sighs> I was <i>just</i> heading home.', vo: false }], sound: '', transition: 'cut' },
       ],
     };
   }
@@ -437,6 +489,7 @@
 
       const starts = sceneStarts();
       const spoken = new Set();
+      const speakerIds = new Map(); // d-tag format: S1, S2 … in order of first line
       state.scenes.forEach((s, i) => {
         const st = starts[i], en = st + (+s.duration || 0);
         const parts = [];
@@ -469,19 +522,32 @@
 
         if (s.action.trim()) parts.push(sent(expand(s.action)));
 
+        const dtag = state.speechFormat === 'dtag';
+        const lang = state.language || 'English';
+        let prevSpeaker = null;
         s.dialogue.filter(d => d.text.trim()).forEach(d => {
           const p = personById(d.speaker);
-          let who;
-          if (p) {
-            const first = !seen.has(p.id); seen.add(p.id);
-            const r = personText(p, first);
-            who = r;
-            if (p.voice && !spoken.has(p.id) && mode !== 'cast') who = { text: `${r.text}, with ${p.voice},`, html: `${r.html}, with ${esc(p.voice)},` };
-            spoken.add(p.id);
-          } else who = plain('A voice');
-          const vo = d.vo ? ' (voiceover, off-screen)' : '';
+          const key = p ? p.id : '_voice';
+          let who = p ? null : plain(dtag ? 'An off-screen voice' : 'A voice');
+          if (p) { const first = !seen.has(p.id); seen.add(p.id); who = personText(p, first); }
+          if (p && p.voice && !spoken.has(key) && mode !== 'cast') {
+            who = dtag ? { text: `${who.text} with ${p.voice}`, html: `${who.html} with ${esc(p.voice)}` }
+              : { text: `${who.text}, with ${p.voice},`, html: `${who.html}, with ${esc(p.voice)},` };
+          }
+          spoken.add(key);
+          if (dtag && !speakerIds.has(key)) speakerIds.set(key, `S${speakerIds.size + 1}`);
+          const notes = [dtag ? speakerIds.get(key) : '', d.vo ? (dtag ? 'off-screen voiceover' : 'voiceover, off-screen') : ''].filter(Boolean);
+          const paren = notes.length ? ` (${notes.join(', ')})` : '';
+          const verb = (prevSpeaker && prevSpeaker !== key ? 'replies' : 'says') + (EMOTIONS[d.emotion] ? ' ' + EMOTIONS[d.emotion] : '');
+          prevSpeaker = key;
           const line = d.text.trim().replace(/^"|"$/g, '');
-          parts.push(capPair({ text: `${who.text}${vo} says: "${line}"`, html: `${who.html}${esc(vo)} says: “${esc(line)}”` }));
+          if (dtag) {
+            const said = `<d>[${lang}] ${line}</d>`;
+            parts.push(capPair({ text: `${who.text}${paren} ${verb}: ${said}`, html: `${who.html}${esc(paren)} ${verb}: ${hlSpeech(said)}` }));
+          } else {
+            const inLang = lang !== 'English' ? ` in ${lang}` : '';
+            parts.push(capPair({ text: `${who.text}${paren} ${verb}${inLang}: "${line}"`, html: `${who.html}${esc(paren)} ${verb}${esc(inLang)}: “${hlSpeech(line)}”` }));
+          }
         });
 
         if (s.sound.trim()) {
@@ -651,6 +717,8 @@
           <div class="dlg" data-k="${k}">
             <select data-d="speaker"><option value="">(voice)</option>${state.persons.map(p => `<option value="${p.id}" ${p.id === d.speaker ? 'selected' : ''}>&lt;${esc(p.tag)}&gt;</option>`).join('')}</select>
             <input data-d="text" value="${esc(d.text)}" placeholder="Spoken line">
+            <button class="small emo" data-dact="emo" title="Delivery tags: pauses, breaths, whisper, laughs …" aria-label="Insert delivery tag">🙂</button>
+            <select data-d="emotion" title="Emotion: written into the prompt as words, e.g. says angrily">${Object.keys(EMOTIONS).map(k => `<option value="${k}" ${k === (d.emotion || '') ? 'selected' : ''}>${k || 'emotion…'}</option>`).join('')}</select>
             <label title="Voiceover, speaker off-screen"><input type="checkbox" data-d="vo" ${d.vo ? 'checked' : ''}>VO</label>
             <button class="small danger" data-dact="del">✕</button>
           </div>`).join('')}</div>
@@ -677,9 +745,59 @@
       save(); renderOutput(); renderTimeline();
     });
     $('sceneEditor').addEventListener('change', e => { if (e.target.matches('select, input[type=checkbox]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
-    $('sceneEditor').addEventListener('mousedown', e => { if (e.target.classList.contains('tagchip')) e.preventDefault(); });
+    // Keep focus and text selection in the field when clicking chips / the smiley.
+    $('sceneEditor').addEventListener('mousedown', e => { if (e.target.closest('.tagchip, .speech-tag, [data-dact=emo]')) e.preventDefault(); });
+
+    // ---------- SPEECH (DELIVERY) TAGS ----------
+    const closeSpeechPanel = () => {
+      $('sceneEditor').querySelector('.speech-panel')?.remove();
+      $('sceneEditor').querySelectorAll('.emo.on').forEach(b => b.classList.remove('on'));
+    };
+    function toggleSpeechPanel(row) {
+      const wasOpen = row.nextElementSibling?.classList.contains('speech-panel');
+      closeSpeechPanel();
+      if (wasOpen) return;
+      const panel = document.createElement('div');
+      panel.className = 'speech-panel';
+      panel.innerHTML = SPEECH_TAGS.map(([group, tags, flag]) => `<div class="grp">${esc(group)}</div><div class="tags">${tags.map(([t, desc, kind]) => {
+        const label = kind === 'wrap' ? `<${t}>…</${t}>` : `<${t}>`;
+        return `<button class="speech-tag ${flag || ''}" data-tag="${esc(t)}" data-kind="${kind || ''}" title="${esc(desc)}">${esc(label)}</button>`;
+      }).join('')}</div>`).join('') + '<div class="hint">Click a tag to insert it at the cursor. Wrap tags go around the selected words. Dashed tags are experimental.</div>';
+      row.after(panel);
+      row.querySelector('.emo').classList.add('on');
+      const input = row.querySelector('[data-d=text]');
+      if (document.activeElement !== input) { input.focus(); if (!input.dataset.touched) input.setSelectionRange(input.value.length, input.value.length); }
+      input.dataset.touched = '1';
+    }
+    function insertSpeechTag(input, tag, kind) {
+      const v = input.value;
+      const a = input.selectionStart ?? v.length, b = input.selectionEnd ?? v.length;
+      const pre = v.slice(0, a), picked = v.slice(a, b), post = v.slice(b);
+      const open = `<${tag}>`, close = `</${tag}>`;
+      let ins, caret;
+      if (kind === 'wrap') { ins = open + picked + close; caret = picked ? ins.length : open.length; }
+      else if (kind === 'closed') { ins = open + close; caret = ins.length; }
+      else { ins = open; caret = ins.length; }
+      const before = pre && !/\s$/.test(pre) ? ' ' : '';
+      const after = /^[\s.,!?…]/.test(post) ? '' : ' ';
+      input.value = pre + before + ins + after + post;
+      const pos = (pre + before).length + caret + (kind === 'wrap' && !picked ? 0 : after.length);
+      input.focus(); input.setSelectionRange(pos, pos);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    $('sceneEditor').addEventListener('focusin', e => { if (e.target.dataset.d === 'text') e.target.dataset.touched = '1'; });
+    $('sceneEditor').addEventListener('keydown', e => { if (e.key === 'Escape' && $('sceneEditor').querySelector('.speech-panel')) closeSpeechPanel(); });
+
     $('sceneEditor').addEventListener('click', e => {
       const s = sel();
+      const emo = e.target.closest('[data-dact=emo]');
+      const st = e.target.closest('.speech-tag');
+      if (emo) { toggleSpeechPanel(emo.closest('.dlg')); return; }
+      if (st) {
+        const row = st.closest('.speech-panel').previousElementSibling;
+        insertSpeechTag(row.querySelector('[data-d=text]'), st.dataset.tag, st.dataset.kind);
+        return;
+      }
       if (e.target.classList.contains('tagchip')) {
         const el = lastFocused && root.contains(lastFocused) ? lastFocused : $('sceneEditor').querySelector('[data-f=action]');
         const ins = `<${e.target.dataset.tag}>`;
@@ -736,7 +854,8 @@
 
     // ---------- GLOBAL SETTINGS ----------
     const G = { gDuration: 'duration', gAspect: 'aspect', gTimeFormat: 'timeFormat', gStyle: 'style', gSoundscape: 'soundscape', gMusic: 'music', gAvoid: 'avoid', gTagMode: 'tagMode',
-      gImgUse: 'imgUse', gImgLabel: 'imgLabel', gLastLabel: 'lastLabel', gVidUse: 'vidUse', gVidLabel: 'vidLabel', gPreserve: 'preserve' };
+      gImgUse: 'imgUse', gImgLabel: 'imgLabel', gLastLabel: 'lastLabel', gVidUse: 'vidUse', gVidLabel: 'vidLabel', gPreserve: 'preserve',
+    gSpeech: 'speechFormat', gLang: 'language' };
     function syncGlobals() { for (const [id, k] of Object.entries(G)) $(id).value = state[k]; durHint(); syncMode(); }
     function syncMode() {
       const m = state.mode;
