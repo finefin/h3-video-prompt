@@ -158,8 +158,8 @@
     <div class="spacer"></div>
     <button class="ghost" data-r="btnExport" title="Download project as JSON">Export</button>
     <button class="ghost" data-r="btnImport" title="Load project JSON">Import</button>
-    <button class="ghost" data-r="btnExample" title="Replace the current project with the example project">Load example</button>
-    <button class="danger" data-r="btnReset" title="Remove all settings, persons and scenes and start a new empty project">Clear all</button>
+    <button class="ghost" data-r="btnExample" title="Replace the current project with the example project">Example</button>
+    <button class="danger" data-r="btnReset" title="Remove all settings, persons and scenes and start a new empty project">Clear</button>
     <input type="file" data-r="fileImport" accept="application/json,.json" hidden>
   </div>
 
@@ -175,7 +175,6 @@
       </div>
       <div class="tl-bar">
         <button class="small" data-r="btnWizard" title="Create a scene from a template: scene type, who is in it, what happens, dialogue">✨ Scene wizard</button>
-        <span class="hint">Click a clip to edit · drag its right edge to resize · ✕ to delete</span>
       </div>
       <div class="wizard" data-r="wizard"></div>
     </div>
@@ -184,69 +183,69 @@
       <div class="card foldable" data-fold="settings">
         <h2>Video settings <span class="fold-info" data-r="settingsInfo"></span></h2>
         <div class="row c2">
-          <div><label>Total duration (s)</label><input type="number" data-r="gDuration" min="1" max="60" step="1"></div>
-          <div><label>Timestamp format</label>
+          <div><label>Duration (s)</label><input type="number" data-r="gDuration" min="1" max="60" step="1"></div>
+          <div><label>Timestamps</label>
             <select data-r="gTimeFormat">
               <option value="range">[0 to 3 seconds]</option>
               <option value="shot">[Shot 2] At 00:03.000</option>
-              <option value="none">No timestamps</option>
+              <option value="none">None</option>
             </select></div>
         </div>
         <div class="hint" data-r="durHint"></div>
-        <label>Input mode</label>
+        <label>Input</label>
         <div class="segmented" data-r="gMode">
-          <button data-mode="t2v">Text → video</button>
-          <button data-mode="i2v">Image → video</button>
-          <button data-mode="v2v">Video → video</button>
+          <button data-mode="t2v" title="Text → video">Text</button>
+          <button data-mode="i2v" title="Image → video">Image</button>
+          <button data-mode="v2v" title="Video → video">Video</button>
         </div>
         <div class="mode-panel" data-r="panelI2V">
           <div class="row c3">
-            <div><label>Image is used as</label>
+            <div><label>Use image as</label>
               <select data-r="gImgUse">
                 <option value="first">First frame</option>
                 <option value="firstlast">First + last frame</option>
-                <option value="ref">Reference (look / characters)</option>
+                <option value="ref" title="Look / characters">Reference</option>
               </select></div>
             <div><label>Image name</label><input data-r="gImgLabel" placeholder="Image 1"></div>
-            <div data-r="lastWrap"><label>Last-frame image</label><input data-r="gLastLabel" placeholder="Image 2"></div>
+            <div data-r="lastWrap"><label>Last frame</label><input data-r="gLastLabel" placeholder="Image 2"></div>
           </div>
         </div>
         <div class="mode-panel" data-r="panelV2V">
           <div class="row c2">
-            <div><label>Video is used for</label>
+            <div><label>Use video for</label>
               <select data-r="gVidUse">
-                <option value="edit">Edit / restyle the video</option>
-                <option value="motion">Motion &amp; camera reference</option>
-                <option value="extend">Extend (continue after it)</option>
+                <option value="edit">Edit / restyle</option>
+                <option value="motion">Motion reference</option>
+                <option value="extend">Extend</option>
               </select></div>
             <div><label>Video name</label><input data-r="gVidLabel" placeholder="Video 1"></div>
           </div>
         </div>
         <div class="mode-panel" data-r="panelKeep">
-          <label>Keep unchanged from the input</label>
-          <input data-r="gPreserve" placeholder="e.g. the woman's face and coat, the street layout, the lighting">
+          <label>Keep unchanged</label>
+          <input data-r="gPreserve" placeholder="e.g. her face and coat, the street, the lighting">
         </div>
         <div class="hint" data-r="modeHint"></div>
-        <label>Visual style</label>
+        <label>Style</label>
         <input data-r="gStyle" placeholder="Cinematic realism, shallow depth of field, fine film grain, warm practical lighting">
         <div class="row c2">
-          <div><label>Overall soundscape</label><textarea data-r="gSoundscape" rows="2" placeholder="Rain on pavement, distant traffic"></textarea></div>
+          <div><label>Soundscape</label><textarea data-r="gSoundscape" rows="2" placeholder="Rain on pavement, distant traffic"></textarea></div>
           <div><label>Music</label><textarea data-r="gMusic" rows="2" placeholder="Low synth pad, slow tempo, builds slightly toward the end"></textarea></div>
         </div>
-        <label>Constraints / avoid</label>
+        <label>Avoid</label>
         <input data-r="gAvoid" placeholder="No subtitles, no watermarks, no on-screen text">
-        <label>Character tags in prompt</label>
+        <label>Character tags</label>
         <select data-r="gTagMode">
-          <option value="expand">Expand: full description on first mention, short name afterwards</option>
-          <option value="cast">Keep tags: add a character list, use &lt;tags&gt; in scenes</option>
+          <option value="expand">Expand: describe once, then short name</option>
+          <option value="cast">Keep &lt;tags&gt; + character list</option>
         </select>
         <div class="row c2">
-          <div><label>Spoken words</label>
+          <div><label>Speech</label>
             <select data-r="gSpeech">
-              <option value="quotes">Quotation marks: says: "…"</option>
+              <option value="quotes">Quotes: says: "…"</option>
               <option value="dtag">d-tags: (S1) says: &lt;d&gt;[English] …&lt;/d&gt;</option>
             </select></div>
-          <div><label>Dialogue language</label>
+          <div><label>Language</label>
             <select data-r="gLang"><option>English</option><option>German</option><option>French</option><option>Spanish</option></select></div>
         </div>
       </div>
@@ -254,15 +253,14 @@
       <div class="card foldable" data-fold="cast">
         <h2>Cast <span class="fold-info" data-r="castInfo"></span><span class="spacer"></span></h2>
         <div class="row" style="grid-template-columns: 1fr auto;">
-          <input data-r="newRole" placeholder="Role for new person, e.g. woman, policeman, child">
-          <button class="primary" data-r="btnAddPerson">+ Add person</button>
+          <input data-r="newRole" placeholder="Role, e.g. woman, policeman, child">
+          <button class="primary" data-r="btnAddPerson">+ Person</button>
         </div>
-        <div class="hint">Each person gets a tag like <code>&lt;woman1&gt;</code>. Use the tag anywhere in scene text. Renaming a tag updates all scenes.</div>
         <div data-r="cast"></div>
       </div>
 
       <div class="card foldable" data-fold="scene" data-r="sceneCard">
-        <h2>Scene editor <span class="fold-info" data-r="sceneInfo"></span><span class="spacer"></span>
+        <h2>Scene <span class="fold-info" data-r="sceneInfo"></span><span class="spacer"></span>
           <button class="small" data-r="btnUp" title="Move scene earlier">◀</button>
           <button class="small" data-r="btnDown" title="Move scene later">▶</button>
           <button class="small" data-r="btnDup">Duplicate</button>
@@ -306,7 +304,7 @@
       ['inhale', 'In-breath'], ['exhale', 'Out-breath'], ['catches breath', 'Out of breath'], ['deep breath', 'Calming down'],
       ['pant', 'Panting'], ['pants', 'Panting'], ['phew', 'Relief'],
     ]],
-    ['Delivery (wraps the selected words)', [
+    ['Delivery (wraps selection)', [
       ['i', 'Emphasize 1–4 words', 'wrap'], ['whisper', 'Whisper delivery', 'wrap'], ['humming', 'Humming a tune', 'wrap'],
       ['softer', 'Quieter delivery'], ['stutter', 'Stutters the words'],
     ]],
@@ -316,7 +314,7 @@
       ['sniff', 'Sniffing'], ['smacks lips', 'Lip smack at this point (inserted closed; an unclosed tag makes it happen at the end of the sentence)', 'closed'],
     ]],
     // Sounds documented for MiniMax Speech 2.8 (written there as "(groans)") but not on the H3 list: experimental here.
-    ['More sounds (from MiniMax Speech, untested in H3)', [
+    ['More sounds (untested in H3)', [
       ['groans', 'Groan'], ['snorts', 'Snort'], ['sneezes', 'Sneeze'], ['hissing', 'Hissing sound'],
       ['burps', 'Burp'], ['emm', 'Thinking filler "emm"'],
     ], 'exp'],
@@ -587,7 +585,7 @@
       state.scenes.forEach(s => [s.action, s.location, s.camNote, s.sound].join(' ').replace(TAG_RE, (m, t) => { if (!personByTag(t)) unknown.add(m); }));
       if (unknown.size) warns.push(`Unknown tags: ${[...unknown].join(', ')}`);
       const diff = sumDur() - state.duration;
-      if (Math.abs(diff) > 0.001) warns.push(diff > 0 ? `Scenes run ${fmtS(diff)} s over` : `${fmtS(-diff)} s not covered by scenes`);
+      if (Math.abs(diff) > 0.001) warns.push(diff > 0 ? `Scenes run ${fmtS(diff)} s over` : `${fmtS(-diff)} s uncovered`);
       $('outWarn').textContent = warns.join(' · ');
       updateFoldInfo();
     }
@@ -650,14 +648,14 @@
             <span style="color:var(--muted);font-family:var(--mono)">&lt;</span>
             <input class="tag-input" data-f="tag" value="${esc(p.tag)}" title="Tag (letters, numbers, - or _)">
             <span style="color:var(--muted);font-family:var(--mono)">&gt;</span>
-            <input data-f="name" value="${esc(p.name)}" placeholder="Short name after first mention, e.g. the woman">
+            <input data-f="name" value="${esc(p.name)}" placeholder="Short name, e.g. the woman">
             <button class="small danger" data-act="del">✕</button>
           </div>
-          <label>Appearance (identity anchors)</label>
+          <label>Appearance</label>
           <textarea data-f="desc" rows="2" placeholder="a woman in her early 30s with shoulder-length black hair, red wool coat, silver hoop earrings">${esc(p.desc)}</textarea>
           <div class="row c2">
             <div><label>Voice</label><input data-f="voice" value="${esc(p.voice)}" placeholder="a calm, low voice"></div>
-            <div><label>Reference (optional)</label><input data-f="ref" value="${esc(p.ref)}" placeholder="Image 1"></div>
+            <div><label>Reference</label><input data-f="ref" value="${esc(p.ref)}" placeholder="Image 1"></div>
           </div>
         </div>`).join('') || '<p class="hint">No persons yet.</p>';
     }
@@ -701,29 +699,29 @@
     function renderSceneEditor(keepFocus) {
       $('sceneTabs').innerHTML = state.scenes.map((s, i) => `<button class="small ${s.id === selId ? 'sel' : ''}" data-id="${s.id}" style="border-left:3px solid ${colorOf(i)}">${i + 1}. ${esc(s.title || 'Scene')}</button>`).join('');
       const s = sel();
-      if (!s) { $('sceneEditor').innerHTML = '<p class="hint">No scene selected. Add one from the timeline.</p>'; return; }
+      if (!s) { $('sceneEditor').innerHTML = '<p class="hint">No scene selected.</p>'; return; }
       const i = state.scenes.indexOf(s);
       const focusF = keepFocus && $('sceneEditor').contains(document.activeElement) ? document.activeElement.dataset.f : null;
       const chips = state.persons.map(p => `<span class="tagchip" data-tag="${esc(p.tag)}" title="Insert into the last focused text field">&lt;${esc(p.tag)}&gt;</span>`).join('');
       const opt = (list, v, labelFn = x => x || '—') => list.map(x => `<option value="${esc(x)}" ${x === v ? 'selected' : ''}>${esc(labelFn(x))}</option>`).join('');
       $('sceneEditor').innerHTML = `
         <div class="row c3">
-          <div><label>Title (timeline only)</label><input data-f="title" value="${esc(s.title)}" placeholder="Scene ${i + 1}"></div>
+          <div><label>Timeline title</label><input data-f="title" value="${esc(s.title)}" placeholder="Scene ${i + 1}"></div>
           <div><label>Duration (s)</label><input type="number" data-f="duration" min="0.5" step="0.5" value="${s.duration}"></div>
-          <div><label>Transition in</label><select data-f="transition" ${i === 0 ? 'disabled title="First scene"' : ''}>${opt(Object.keys(TRANSITIONS), s.transition)}</select></div>
+          <div><label>Transition</label><select data-f="transition" ${i === 0 ? 'disabled title="First scene"' : ''}>${opt(Object.keys(TRANSITIONS), s.transition)}</select></div>
         </div>
         <div class="row c3">
-          <div><label>Shot size / angle</label><select data-f="shot">${opt(SHOTS, s.shot)}</select></div>
-          <div><label>Camera movement</label><select data-f="move">${opt(Object.keys(MOVES), s.move)}</select></div>
+          <div><label>Shot</label><select data-f="shot">${opt(SHOTS, s.shot)}</select></div>
+          <div><label>Camera</label><select data-f="move">${opt(Object.keys(MOVES), s.move)}</select></div>
           <div><label>Speed</label><select data-f="speed">${opt(Object.keys(SPEEDS), s.speed)}</select></div>
         </div>
         <label>Camera notes</label>
         <input data-f="camNote" value="${esc(s.camNote)}" placeholder="e.g. ending on a tight frame of her hands; rack focus to the background">
-        <label>Setting / environment</label>
-        <input data-f="location" value="${esc(s.location)}" placeholder="a rain-soaked city street at night (leave empty to keep the previous setting)">
+        <label>Setting</label>
+        <input data-f="location" value="${esc(s.location)}" placeholder="a rain-soaked city street at night (empty = previous)">
         <label>Action</label>
         <textarea data-f="action" rows="3" placeholder="<woman1> turns toward the window and smiles.">${esc(s.action)}</textarea>
-        <div class="chips">${chips || '<span class="hint">Add persons in the Cast panel to get tags here.</span>'}</div>
+        <div class="chips">${chips || '<span class="hint">Add persons in Cast to get tags.</span>'}</div>
         <label>Dialogue</label>
         <div data-r="dlgList">${s.dialogue.map((d, k) => `
           <div class="dlg" data-k="${k}">
@@ -735,7 +733,7 @@
             <button class="small danger" data-dact="del">✕</button>
           </div>`).join('')}</div>
         <button class="small" data-r="btnAddLine" style="margin-top:6px">+ Line</button>
-        <label>Sound for this shot</label>
+        <label>Sound</label>
         <input data-f="sound" value="${esc(s.sound)}" placeholder="e.g. a door slams, footsteps on gravel">
       `;
       if (focusF) $('sceneEditor').querySelector(`[data-f="${focusF}"]`)?.focus();
@@ -774,7 +772,7 @@
       panel.innerHTML = SPEECH_TAGS.map(([group, tags, flag]) => `<div class="grp">${esc(group)}</div><div class="tags">${tags.map(([t, desc, kind]) => {
         const label = kind === 'wrap' ? `<${t}>…</${t}>` : `<${t}>`;
         return `<button class="speech-tag ${flag || ''}" data-tag="${esc(t)}" data-kind="${kind || ''}" title="${esc(desc)}">${esc(label)}</button>`;
-      }).join('')}</div>`).join('') + '<div class="hint">Click a tag to insert it at the cursor. Wrap tags go around the selected words. Dashed tags are experimental.</div>';
+      }).join('')}</div>`).join('') + '<div class="hint">Inserts at the cursor · wrap tags go around the selection · dashed = experimental</div>';
       row.after(panel);
       row.querySelector('.emo').classList.add('on');
       const input = row.querySelector('[data-d=text]');
@@ -912,36 +910,36 @@
         <h3>✨ Scene wizard <span class="spacer"></span><button class="small" data-wact="close" title="Close (Esc)">✕</button></h3>
         <label>Scene type</label>
         <div class="pills">${Object.entries(PRESETS).map(([k, p]) => `<button class="pill ${k === wiz.preset ? 'on' : ''}" data-wact="preset" data-k="${k}">${esc(p.label)}</button>`).join('')}</div>
-        <label>Who is in it</label>
-        <div class="chips">${state.persons.map(p => `<span class="tagchip ${wiz.who.includes(p.id) ? 'on' : ''}" data-wact="who" data-id="${p.id}" title="${esc(p.name || '')}">&lt;${esc(p.tag)}&gt;</span>`).join('') || '<span class="hint">No persons yet. Add them in the Cast panel to pick them here.</span>'}</div>
+        <label>Who</label>
+        <div class="chips">${state.persons.map(p => `<span class="tagchip ${wiz.who.includes(p.id) ? 'on' : ''}" data-wact="who" data-id="${p.id}" title="${esc(p.name || '')}">&lt;${esc(p.tag)}&gt;</span>`).join('') || '<span class="hint">No persons yet. Add them in Cast.</span>'}</div>
         <div class="row c3">
-          <div><label>Shot size / angle</label><select data-w="shot">${opt(SHOTS, wiz.shot)}</select></div>
-          <div><label>Camera movement</label><select data-w="move">${opt(Object.keys(MOVES), wiz.move)}</select></div>
+          <div><label>Shot</label><select data-w="shot">${opt(SHOTS, wiz.shot)}</select></div>
+          <div><label>Camera</label><select data-w="move">${opt(Object.keys(MOVES), wiz.move)}</select></div>
           <div><label>Speed</label><select data-w="speed">${opt(Object.keys(SPEEDS), wiz.speed)}</select></div>
         </div>
-        <label>Setting / environment</label>
-        <input data-w="location" value="${esc(wiz.location)}" placeholder="leave empty to keep the previous setting">
-        <label>What happens</label>
+        <label>Setting</label>
+        <input data-w="location" value="${esc(wiz.location)}" placeholder="empty = previous setting">
+        <label>Action</label>
         <textarea data-w="action" rows="2" placeholder="<woman1> opens the door and freezes.">${esc(wiz.action)}</textarea>
         <label>Dialogue</label>
         ${wiz.lines.map((l, k) => `
           <div class="wiz-dlg" data-k="${k}">
             <select data-wl="speaker"><option value="">(voice)</option>${state.persons.map(p => `<option value="${p.id}" ${p.id === l.speaker ? 'selected' : ''}>&lt;${esc(p.tag)}&gt;</option>`).join('')}</select>
-            <input data-wl="text" value="${esc(l.text)}" placeholder="Spoken line (delivery tags like <pause> work here too)">
+            <input data-wl="text" value="${esc(l.text)}" placeholder="Spoken line">
             <select data-wl="emotion">${Object.keys(EMOTIONS).map(e => `<option value="${e}" ${e === l.emotion ? 'selected' : ''}>${e || 'emotion…'}</option>`).join('')}</select>
             <button class="small danger" data-wact="delLine">✕</button>
           </div>`).join('')}
         <button class="small" data-wact="addLine" style="margin-top:6px">+ Line</button>
         <div class="row c3">
-          <div><label>Title (timeline only)</label><input data-w="title" value="${esc(wiz.title)}" placeholder="${esc(PRESETS[wiz.preset].label)}"></div>
+          <div><label>Timeline title</label><input data-w="title" value="${esc(wiz.title)}" placeholder="${esc(PRESETS[wiz.preset].label)}"></div>
           <div><label>Duration (s)</label><input type="number" data-w="duration" min="0.5" step="0.5" value="${wiz.duration}"></div>
-          <div><label>Transition in</label><select data-w="transition">${opt(Object.keys(TRANSITIONS), wiz.transition)}</select></div>
+          <div><label>Transition</label><select data-w="transition">${opt(Object.keys(TRANSITIONS), wiz.transition)}</select></div>
         </div>
         <div class="wiz-actions">
           <button class="primary" data-wact="create">Create scene</button>
           <button data-wact="createEdit" title="Create the scene and open it in the scene editor">Create &amp; edit</button>
           <select data-w="where">${opt(['after', 'end'], wiz.where, x => x === 'after' ? 'after the selected scene' : 'at the end')}</select>
-          <span class="hint">${rest > 0 ? `${fmtS(rest)} s of the ${fmtS(+state.duration)} s still free` : `Timeline is full (${fmtS(+state.duration)} s); the new scene will run over`}</span>
+          <span class="hint">${rest > 0 ? `${fmtS(rest)} s free` : `Timeline full: new scene runs over`}</span>
         </div>`;
     }
     function createFromWizard(edit) {
@@ -995,7 +993,7 @@
       $('panelKeep').classList.toggle('show', keepApplies());
       $('lastWrap').style.visibility = state.imgUse === 'firstlast' ? '' : 'hidden';
       $('modeHint').textContent = m === 't2v' ? ''
-        : `Set a person's "Reference" (e.g. ${m === 'i2v' ? 'Image 1' : 'Video 1'}) to name them from the input instead of re-describing them. Upload the files with these names in the tool you use.`;
+        : `Set a person's "Reference" (e.g. ${m === 'i2v' ? 'Image 1' : 'Video 1'}) to take them from the input instead of describing them.`;
     }
     $('gMode').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -1004,7 +1002,7 @@
     function syncDurationInput() { const el = $('sceneEditor').querySelector('[data-f=duration]'); if (el && sel()) el.value = sel().duration; }
     function durHint() {
       const d = +state.duration;
-      $('durHint').innerHTML = d < 5 || d > 15 ? `<span class="warn">H3 generates 5–15 s per clip. Longer stories need several generations.</span>` : '';
+      $('durHint').innerHTML = d < 5 || d > 15 ? `<span class="warn">H3 clips are 5–15 s; longer stories need several generations.</span>` : '';
     }
     for (const [id, k] of Object.entries(G)) {
       $(id).addEventListener('input', e => {
