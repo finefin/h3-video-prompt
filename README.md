@@ -22,7 +22,6 @@ Add **H3 Video Prompt Editor** (category `MiniMax/H3`). The whole editor lives i
 | --- | --- | --- |
 | `prompt` | STRING | the generated prompt |
 | `duration` | INT | total duration in whole seconds |
-| `aspect_ratio` | STRING | e.g. `16:9` |
 
 The editor state is saved in the workflow. Export / Import move a project between nodes or to the standalone page.
 
@@ -34,4 +33,4 @@ The editor state is saved in the workflow. Export / Import move a project betwee
 
 - `web/h3_editor.js` — the editor (UI and prompt generation), shared by both
 - `web/h3_video_prompt.js` — ComfyUI frontend extension that puts the editor into the node
-- `nodes.py` — backend node; reads prompt, duration and aspect ratio from the editor's data
+- `nodes.py` — backend node; reads prompt and duration from the editor's data

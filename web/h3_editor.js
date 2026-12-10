@@ -7,7 +7,7 @@
  *     storageKey: 'some-key',              // optional: persist state in localStorage
  *     onChange: payload => {},             // called after every edit
  *   });
- *   editor.payload()  -> { version, state, prompt, duration, aspect }
+ *   editor.payload()  -> { version, state, prompt, duration }
  *   editor.setState(state)               // replace content without asking
  */
 (() => {
@@ -75,7 +75,29 @@
   .h3pe .handle { position: absolute; top: 0; right: -5px; width: 10px; height: 100%; cursor: ew-resize; z-index: 2; }
   .h3pe .handle:hover, .h3pe .handle.drag { background: rgba(255,255,255,.35); }
   .h3pe .limit { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--danger); pointer-events: none; z-index: 3; }
+  .h3pe .tl-grid { display: grid; grid-template-columns: minmax(0, 1fr) 32px; column-gap: 6px; }
+  .h3pe .tl-grid .ruler { grid-column: 1; }
+  .h3pe .tl-grid .track { grid-column: 1; }
+  .h3pe .add-clip { grid-column: 2; height: 64px; padding: 0; font-size: 20px; line-height: 1; color: var(--accent); border-style: dashed; }
+  .h3pe .add-clip:hover { border-color: var(--accent); background: var(--bg); }
+  .h3pe button.icon { padding: 2px 6px; line-height: 0; color: var(--muted); }
+  .h3pe button.icon:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+  .h3pe button:disabled { opacity: .35; cursor: default; }
+  .h3pe .clip .del { position: absolute; top: 3px; right: 8px; width: 18px; height: 18px; border-radius: 4px; display: none; align-items: center; justify-content: center; font-size: 11px; line-height: 1; background: rgba(16,19,26,.75); color: #fff; cursor: pointer; z-index: 3; }
+  .h3pe .clip:hover .del, .h3pe .clip.sel .del { display: flex; }
+  .h3pe .clip .del:hover { background: var(--danger); }
   .h3pe .tl-bar { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .h3pe .wizard { display: none; margin-top: 12px; padding: 10px 14px 14px; border: 1px solid var(--accent); border-radius: 6px; background: var(--panel2); }
+  .h3pe .wizard.show { display: block; }
+  .h3pe .wizard h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--accent); }
+  .h3pe .wizard h3 .spacer { flex: 1; }
+  .h3pe .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .h3pe .pill { font-size: 12px; padding: 4px 11px; border-radius: 999px; background: var(--bg); }
+  .h3pe .pill.on { background: var(--accent); color: #1a1205; border-color: var(--accent); font-weight: 600; }
+  .h3pe .tagchip.on { background: var(--accent2); color: var(--bg); }
+  .h3pe .wiz-dlg { display: grid; grid-template-columns: 130px 1fr 112px auto; gap: 6px; align-items: center; margin-top: 6px; }
+  .h3pe .wiz-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .h3pe .wiz-actions select { width: auto; }
   .h3pe .tl-status { font: 12px var(--mono); color: var(--muted); }
 
   .h3pe .person { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-top: 10px; background: var(--panel2); }
@@ -120,8 +142,6 @@
   .h3pe .segmented button.on { background: var(--accent); color: #1a1205; font-weight: 600; }
   .h3pe .mode-panel { display: none; margin-top: 4px; padding: 2px 12px 12px; border-left: 2px solid var(--accent); background: var(--panel2); border-radius: 0 6px 6px 0; }
   .h3pe .mode-panel.show { display: block; }
-  .h3pe details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
-  .h3pe details ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
 
   @container h3pe (max-width: 980px) {
     .h3pe .layout { grid-template-columns: minmax(0, 1fr); padding: 12px; }
@@ -145,23 +165,26 @@
 
   <div class="layout">
     <div class="card timeline-wrap">
-      <h2>Timeline <span class="spacer"></span><span class="tl-status" data-r="tlStatus"></span></h2>
-      <div class="ruler" data-r="ruler"></div>
-      <div class="track" data-r="track"></div>
-      <div class="tl-bar">
-        <button class="primary" data-r="btnAddScene">+ Add scene</button>
-        <button data-r="btnFit" title="Scale all scene durations proportionally so they add up to the total duration">Fit scenes to total</button>
-        <span class="hint">Click a clip to edit it · drag a clip's right edge to change its length (0.5 s steps)</span>
+      <h2>Timeline <span class="spacer"></span><span class="tl-status" data-r="tlStatus"></span>
+        <button class="icon" data-r="btnFit" title="Fit scenes to total: scale all scene durations proportionally so they add up to the total duration" aria-label="Fit scenes to total duration"><svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5v11M18.5 1.5v11M4.5 7h11M7.5 4 4.5 7l3 3M12.5 4l3 3-3 3"/></svg></button>
+      </h2>
+      <div class="tl-grid">
+        <div class="ruler" data-r="ruler"></div>
+        <div class="track" data-r="track"></div>
+        <button class="add-clip" data-r="btnAddScene" title="Add scene" aria-label="Add scene">+</button>
       </div>
+      <div class="tl-bar">
+        <button class="small" data-r="btnWizard" title="Create a scene from a template: scene type, who is in it, what happens, dialogue">✨ Scene wizard</button>
+        <span class="hint">Click a clip to edit · drag its right edge to resize · ✕ to delete</span>
+      </div>
+      <div class="wizard" data-r="wizard"></div>
     </div>
 
     <div>
       <div class="card foldable" data-fold="settings">
         <h2>Video settings <span class="fold-info" data-r="settingsInfo"></span></h2>
-        <div class="row c3">
+        <div class="row c2">
           <div><label>Total duration (s)</label><input type="number" data-r="gDuration" min="1" max="60" step="1"></div>
-          <div><label>Aspect ratio</label>
-            <select data-r="gAspect"><option>16:9</option><option>21:9</option><option>4:3</option><option>1:1</option><option>3:4</option><option>9:16</option></select></div>
           <div><label>Timestamp format</label>
             <select data-r="gTimeFormat">
               <option value="range">[0 to 3 seconds]</option>
@@ -249,21 +272,6 @@
         <div data-r="sceneEditor"></div>
       </div>
 
-      <div class="card">
-        <details>
-          <summary>H3 prompting tips used by this generator</summary>
-          <ul>
-            <li>H3 renders 5–15 s clips with native audio; budget 2–3 beats per clip and one main action per shot.</li>
-            <li>Structure: subject + action + environment + camera + timing + style + audio.</li>
-            <li>Image → video: say the image is the first frame and spend words on motion, not on re-describing what the image already shows. Give every input a job ("Video 1 for camera movement only").</li>
-            <li>Timestamped shots (<code>[0 to 3 seconds]</code> or <code>[Shot 2] At 00:03.000</code>) make multi-shot order explicit. Test which form works best for you.</li>
-            <li>Describe camera moves in plain language with direction, range and speed ("the camera pushes in slowly").</li>
-            <li>Repeat identity anchors (face, hair, clothing) and ask for them to stay identical across shots.</li>
-            <li>Define sound: ambience, action sounds, music, and dialogue in quotes with a speaker. Undefined audio still gets generated.</li>
-            <li>Prefer concrete motion and lighting over empty words like "masterpiece" or "8K". Prompt limit is about 7,000 characters.</li>
-          </ul>
-        </details>
-      </div>
     </div>
 
     <div class="output-col">
@@ -290,7 +298,7 @@
   };
   const SPEEDS = { '': '', slow: 'slowly', steady: 'steadily', fast: 'quickly' };
   const TRANSITIONS = { cut: 'Cut to', 'match cut': 'Match cut to', 'whip pan': 'Whip pan to', 'smash cut': 'Smash cut to', continuous: 'Continuing in the same take,' };
-  const FOLD_KEY = 'h3-video-prompt-folds';
+  const FOLD_KEY = 'h3-video-prompt-folds-v2';
   // Delivery tags for spoken lines. wrap: inserted as <tag>…</tag> around the selection.
   const SPEECH_TAGS = [
     ['Pauses & breath', [
@@ -334,7 +342,7 @@
   const TAG_RE = /<([a-zA-Z][\w-]*)>/g;
 
   const DEFAULTS = () => ({
-    duration: 10, aspect: '16:9', timeFormat: 'range', tagMode: 'expand', speechFormat: 'quotes', language: 'English',
+    duration: 10, timeFormat: 'range', tagMode: 'expand', speechFormat: 'quotes', language: 'English',
     mode: 't2v', imgUse: 'first', imgLabel: 'Image 1', lastLabel: 'Image 2', vidUse: 'edit', vidLabel: 'Video 1', preserve: '',
     style: '', soundscape: '', music: '', avoid: '', persons: [], scenes: [],
   });
@@ -392,7 +400,7 @@
     let lastFocused = null;
 
     const promptText = () => buildPrompt().map(p => p.text).join('\n\n');
-    const payload = () => ({ version: 1, state, prompt: promptText(), duration: Math.max(1, Math.round(+state.duration || 0)), aspect: state.aspect });
+    const payload = () => ({ version: 1, state, prompt: promptText(), duration: Math.max(1, Math.round(+state.duration || 0)) });
     const save = () => {
       if (opts.storageKey) { try { localStorage.setItem(opts.storageKey, JSON.stringify(state)); } catch { /* storage unavailable */ } }
       if (opts.onChange) opts.onChange(payload());
@@ -460,20 +468,20 @@
 
       const intro = [];
       const img = state.imgLabel.trim() || 'Image 1', last = state.lastLabel.trim() || 'Image 2', vid = state.vidLabel.trim() || 'Video 1';
-      let inputSentence = '', aspectFromInput = false;
+      let inputSentence = '';
       if (state.mode === 'i2v') {
-        if (state.imgUse === 'first') { inputSentence = `Use ${img} as the first frame and animate from it, keeping its composition, characters, lighting and style at the start.`; aspectFromInput = true; }
-        else if (state.imgUse === 'firstlast') { inputSentence = `Use ${img} as the first frame and ${last} as the last frame; the video moves naturally from one to the other.`; aspectFromInput = true; }
+        if (state.imgUse === 'first') { inputSentence = `Use ${img} as the first frame and animate from it, keeping its composition, characters, lighting and style at the start.`; }
+        else if (state.imgUse === 'firstlast') { inputSentence = `Use ${img} as the first frame and ${last} as the last frame; the video moves naturally from one to the other.`; }
         else inputSentence = `Use ${img} as the visual reference for the characters, setting and overall look.`;
       } else if (state.mode === 'v2v') {
-        if (state.vidUse === 'edit') { inputSentence = `Edit ${vid}: keep its timing, camera movement and composition, and apply only the changes described below.`; aspectFromInput = true; }
+        if (state.vidUse === 'edit') { inputSentence = `Edit ${vid}: keep its timing, camera movement and composition, and apply only the changes described below.`; }
         else if (state.vidUse === 'motion') inputSentence = `Use ${vid} only as a reference for camera movement and motion rhythm; do not copy its people, setting or visual style.`;
-        else { inputSentence = `Continue seamlessly from the last frame of ${vid}, matching its look, lighting, characters and camera style.`; aspectFromInput = true; }
+        else { inputSentence = `Continue seamlessly from the last frame of ${vid}, matching its look, lighting, characters and camera style.`; }
       }
       if (inputSentence) intro.push(plain(inputSentence));
       if (keepApplies() && state.preserve.trim()) intro.push(plain(`Keep unchanged: ${state.preserve.trim().replace(/[.]$/, '')}.`));
       if (state.style.trim()) intro.push(plain(sentence(state.style)));
-      intro.push(plain(`A ${fmtS(total)}-second ${aspectFromInput ? '' : state.aspect + ' '}${state.mode === 'v2v' && state.vidUse === 'extend' ? 'continuation' : 'video'}${n > 1 ? ` told in ${n} shots` : ''}.`));
+      intro.push(plain(`A ${fmtS(total)}-second ${state.mode === 'v2v' && state.vidUse === 'extend' ? 'continuation' : 'video'}${n > 1 ? ` told in ${n} shots` : ''}.`));
       const used = state.persons.filter(p => state.scenes.some(s => (s.action + ' ' + s.location + ' ' + s.camNote + ' ' + s.sound).toLowerCase().includes(`<${p.tag.toLowerCase()}>`) || s.dialogue.some(d => d.speaker === p.id)));
       if (used.length) intro.push(plain(`Keep each character's face, hair and clothing identical in every shot.`));
       paras.push(join(intro));
@@ -603,13 +611,17 @@
           <div class="t">${i + 1}. ${esc(s.title || s.shot || 'Scene')}</div>
           <div class="d">${fmtS(starts[i])}–${fmtS(starts[i] + (+s.duration || 0))}s · ${fmtS(+s.duration || 0)}s</div>
           <div class="who">${esc(who)}</div>
+          <span class="del" data-del="${s.id}" title="Delete scene" role="button" aria-label="Delete scene">✕</span>
           <div class="handle" data-i="${i}"></div></div>`;
       }).join('') + (sum > total ? `<div class="limit" style="left:${total / scale * 100}%"></div>` : '');
       const diff = sum - total;
+      $('btnFit').disabled = !state.scenes.length || Math.abs(diff) <= 0.001;
       $('tlStatus').innerHTML = `scenes ${fmtS(sum)}s / total ${fmtS(total)}s` + (Math.abs(diff) > 0.001 ? ` · <span class="${diff > 0 ? 'err' : 'warn'}">${diff > 0 ? '+' : ''}${fmtS(diff)}s</span>` : ' · <span style="color:var(--ok)">✓</span>');
     }
 
     $('track').addEventListener('pointerdown', e => {
+      const x = e.target.closest('.del');
+      if (x) { e.preventDefault(); e.stopPropagation(); deleteScene(x.dataset.del); return; }
       const h = e.target.closest('.handle');
       if (h) {
         e.preventDefault(); e.stopPropagation();
@@ -680,7 +692,7 @@
       const ord = ['', '', 'second ', 'third ', 'fourth ', 'fifth '][n] ?? `#${n} `;
       state.persons.push({ id: uid(), tag: role + n, name: `the ${ord}${role}`, desc: '', voice: '', ref: '' });
       $('newRole').value = '';
-      save(); renderCast(); renderSceneEditor(true); renderOutput();
+      save(); renderCast(); renderSceneEditor(true); renderOutput(); renderWizard();
       const boxes = $('cast').querySelectorAll('.person'); boxes[boxes.length - 1]?.querySelector('[data-f=desc]').focus();
     };
     $('newRole').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnAddPerson').click(); });
@@ -830,12 +842,15 @@
       const c = JSON.parse(JSON.stringify(s)); c.id = uid(); c.title = s.title ? s.title + ' (copy)' : '';
       state.scenes.splice(state.scenes.indexOf(s) + 1, 0, c); selId = c.id; save(); renderAll();
     };
-    $('btnDel').onclick = () => {
-      const s = sel(); if (!s) return;
-      if (!confirm(`Delete scene ${state.scenes.indexOf(s) + 1}?`)) return;
-      const i = state.scenes.indexOf(s); state.scenes.splice(i, 1);
-      selId = state.scenes[Math.min(i, state.scenes.length - 1)]?.id; save(); renderAll();
-    };
+    function deleteScene(id) {
+      const i = state.scenes.findIndex(x => x.id === id); if (i < 0) return;
+      const s = state.scenes[i];
+      if (!confirm(`Delete scene ${i + 1}${s.title ? ` "${s.title}"` : ''}?`)) return;
+      state.scenes.splice(i, 1);
+      if (selId === id) selId = state.scenes[Math.min(i, state.scenes.length - 1)]?.id;
+      save(); renderAll();
+    }
+    $('btnDel').onclick = () => { const s = sel(); if (s) deleteScene(s.id); };
     const moveScene = dir => {
       const s = sel(); if (!s) return; const i = state.scenes.indexOf(s), j = i + dir;
       if (j < 0 || j >= state.scenes.length) return;
@@ -852,8 +867,123 @@
       save(); renderAll();
     };
 
+    // ---------- SCENE WIZARD ----------
+    // act(who, plural): default action text for the selected persons (who = "<a> and <b>").
+    const PRESETS = {
+      establishing: { label: 'Establishing', shot: 'extreme wide shot', move: 'crane down', speed: 'slow', dur: 3,
+        act: (w, pl) => w && `${w} ${pl ? 'are' : 'is'} small in the frame, moving through the scene.` },
+      dialogue: { label: 'Dialogue', shot: 'medium shot', move: 'static', speed: '', dur: 5, line: true,
+        act: (w, pl) => w && (pl ? `${w} talk face to face.` : `${w} speaks, looking just past the camera.`) },
+      reaction: { label: 'Reaction close-up', shot: 'close-up', move: 'push in', speed: 'slow', dur: 2,
+        act: (w, pl) => w && (pl ? `${w} react; their expressions change slowly.` : `${w} reacts; the expression changes slowly.`) },
+      action: { label: 'Action', shot: 'wide shot', move: 'tracking', speed: 'fast', dur: 4,
+        act: (w, pl) => w && `${w} ${pl ? 'run' : 'runs'} across the frame.` },
+      walk: { label: 'Walk & talk', shot: 'medium shot', move: 'tracking', speed: 'steady', dur: 5, line: true,
+        act: (w, pl) => w && (pl ? `${w} walk side by side, talking.` : `${w} walks and talks.`) },
+      reveal: { label: 'Reveal', shot: 'wide shot', move: 'pull out', speed: 'slow', dur: 4,
+        act: w => w && `The camera reveals ${w}.` },
+      pov: { label: 'POV', shot: 'POV shot', move: 'handheld', speed: '', dur: 3, act: () => '' },
+      insert: { label: 'Detail insert', shot: 'insert shot', move: 'static', speed: '', dur: 2, act: () => '' },
+    };
+    let wiz = null;
+    const joinTags = tags => { const t = tags.map(x => `<${x}>`); return t.length < 2 ? t.join('') : `${t.slice(0, -1).join(', ')} and ${t[t.length - 1]}`; };
+    const wizWho = () => state.persons.filter(p => wiz.who.includes(p.id));
+    function wizApplyPreset() {
+      const p = PRESETS[wiz.preset], who = wizWho();
+      if (!wiz.touched.action) wiz.action = p.act(joinTags(who.map(x => x.tag)), who.length > 1) || '';
+      if (!wiz.touched.cam) Object.assign(wiz, { shot: p.shot, move: p.move, speed: p.speed });
+      if (!wiz.touched.duration) wiz.duration = p.dur;
+      if (!wiz.lines.some(l => l.text.trim())) {
+        wiz.lines = p.line ? (who.length ? who.slice(0, 2).map(x => x.id) : ['']).map(speaker => ({ speaker, text: '', emotion: '' })) : [];
+      }
+    }
+    function openWizard() {
+      wiz = { preset: 'dialogue', who: [], title: '', location: '', action: '', lines: [], transition: 'cut', where: 'after', touched: {} };
+      wizApplyPreset(); renderWizard();
+      $('wizard').classList.add('show'); $('btnWizard').classList.add('primary');
+      $('wizard').querySelector('[data-w=location]').focus();
+    }
+    function closeWizard() { wiz = null; $('wizard').classList.remove('show'); $('wizard').innerHTML = ''; $('btnWizard').classList.remove('primary'); }
+    function renderWizard() {
+      if (!wiz) return;
+      const opt = (list, v, labelFn = x => x || '—') => list.map(x => `<option value="${esc(x)}" ${x === v ? 'selected' : ''}>${esc(labelFn(x))}</option>`).join('');
+      const rest = round(state.duration - sumDur());
+      $('wizard').innerHTML = `
+        <h3>✨ Scene wizard <span class="spacer"></span><button class="small" data-wact="close" title="Close (Esc)">✕</button></h3>
+        <label>Scene type</label>
+        <div class="pills">${Object.entries(PRESETS).map(([k, p]) => `<button class="pill ${k === wiz.preset ? 'on' : ''}" data-wact="preset" data-k="${k}">${esc(p.label)}</button>`).join('')}</div>
+        <label>Who is in it</label>
+        <div class="chips">${state.persons.map(p => `<span class="tagchip ${wiz.who.includes(p.id) ? 'on' : ''}" data-wact="who" data-id="${p.id}" title="${esc(p.name || '')}">&lt;${esc(p.tag)}&gt;</span>`).join('') || '<span class="hint">No persons yet. Add them in the Cast panel to pick them here.</span>'}</div>
+        <div class="row c3">
+          <div><label>Shot size / angle</label><select data-w="shot">${opt(SHOTS, wiz.shot)}</select></div>
+          <div><label>Camera movement</label><select data-w="move">${opt(Object.keys(MOVES), wiz.move)}</select></div>
+          <div><label>Speed</label><select data-w="speed">${opt(Object.keys(SPEEDS), wiz.speed)}</select></div>
+        </div>
+        <label>Setting / environment</label>
+        <input data-w="location" value="${esc(wiz.location)}" placeholder="leave empty to keep the previous setting">
+        <label>What happens</label>
+        <textarea data-w="action" rows="2" placeholder="<woman1> opens the door and freezes.">${esc(wiz.action)}</textarea>
+        <label>Dialogue</label>
+        ${wiz.lines.map((l, k) => `
+          <div class="wiz-dlg" data-k="${k}">
+            <select data-wl="speaker"><option value="">(voice)</option>${state.persons.map(p => `<option value="${p.id}" ${p.id === l.speaker ? 'selected' : ''}>&lt;${esc(p.tag)}&gt;</option>`).join('')}</select>
+            <input data-wl="text" value="${esc(l.text)}" placeholder="Spoken line (delivery tags like <pause> work here too)">
+            <select data-wl="emotion">${Object.keys(EMOTIONS).map(e => `<option value="${e}" ${e === l.emotion ? 'selected' : ''}>${e || 'emotion…'}</option>`).join('')}</select>
+            <button class="small danger" data-wact="delLine">✕</button>
+          </div>`).join('')}
+        <button class="small" data-wact="addLine" style="margin-top:6px">+ Line</button>
+        <div class="row c3">
+          <div><label>Title (timeline only)</label><input data-w="title" value="${esc(wiz.title)}" placeholder="${esc(PRESETS[wiz.preset].label)}"></div>
+          <div><label>Duration (s)</label><input type="number" data-w="duration" min="0.5" step="0.5" value="${wiz.duration}"></div>
+          <div><label>Transition in</label><select data-w="transition">${opt(Object.keys(TRANSITIONS), wiz.transition)}</select></div>
+        </div>
+        <div class="wiz-actions">
+          <button class="primary" data-wact="create">Create scene</button>
+          <button data-wact="createEdit" title="Create the scene and open it in the scene editor">Create &amp; edit</button>
+          <select data-w="where">${opt(['after', 'end'], wiz.where, x => x === 'after' ? 'after the selected scene' : 'at the end')}</select>
+          <span class="hint">${rest > 0 ? `${fmtS(rest)} s of the ${fmtS(+state.duration)} s still free` : `Timeline is full (${fmtS(+state.duration)} s); the new scene will run over`}</span>
+        </div>`;
+    }
+    function createFromWizard(edit) {
+      const p = PRESETS[wiz.preset];
+      const s = { ...newScene(Math.max(0.5, round(+wiz.duration || p.dur))),
+        title: wiz.title.trim() || p.label, shot: wiz.shot, move: wiz.move, speed: wiz.speed,
+        location: wiz.location.trim(), action: wiz.action.trim(), transition: wiz.transition,
+        dialogue: wiz.lines.filter(l => l.text.trim()).map(l => ({ speaker: l.speaker, text: l.text.trim(), vo: false, emotion: l.emotion })) };
+      const idx = state.scenes.findIndex(x => x.id === selId);
+      state.scenes.splice(wiz.where === 'after' && idx >= 0 ? idx + 1 : state.scenes.length, 0, s);
+      selId = s.id; closeWizard(); save(); renderAll();
+      if (edit) { setFold($('sceneCard'), false); $('sceneCard').scrollIntoView({ block: 'nearest' }); }
+    }
+    $('btnWizard').onclick = () => wiz ? closeWizard() : openWizard();
+    $('wizard').addEventListener('click', e => {
+      const b = e.target.closest('[data-wact]'); if (!b || !wiz) return;
+      const a = b.dataset.wact;
+      if (a === 'close') return closeWizard();
+      if (a === 'create' || a === 'createEdit') return createFromWizard(a === 'createEdit');
+      if (a === 'preset') { wiz.preset = b.dataset.k; wiz.touched.cam = false; wizApplyPreset(); }
+      else if (a === 'who') { const id = b.dataset.id; wiz.who = wiz.who.includes(id) ? wiz.who.filter(x => x !== id) : [...wiz.who, id]; wizApplyPreset(); }
+      else if (a === 'addLine') wiz.lines.push({ speaker: wiz.who[wiz.lines.length % Math.max(1, wiz.who.length)] || '', text: '', emotion: '' });
+      else if (a === 'delLine') wiz.lines.splice(+b.closest('.wiz-dlg').dataset.k, 1);
+      renderWizard();
+      if (a === 'addLine') [...$('wizard').querySelectorAll('[data-wl=text]')].pop()?.focus();
+    });
+    $('wizard').addEventListener('input', e => {
+      if (!wiz) return;
+      const w = e.target.dataset.w, wl = e.target.dataset.wl;
+      if (w) {
+        wiz[w] = e.target.value;
+        if (w === 'action' || w === 'duration') wiz.touched[w] = true;
+        if (w === 'shot' || w === 'move' || w === 'speed') wiz.touched.cam = true;
+      } else if (wl) wiz.lines[+e.target.closest('.wiz-dlg').dataset.k][wl] = e.target.value;
+    });
+    $('wizard').addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); closeWizard(); $('btnWizard').focus(); }
+      else if (e.key === 'Enter' && e.target.matches('input') && !e.isComposing) { e.preventDefault(); createFromWizard(e.metaKey || e.ctrlKey); }
+    });
+
     // ---------- GLOBAL SETTINGS ----------
-    const G = { gDuration: 'duration', gAspect: 'aspect', gTimeFormat: 'timeFormat', gStyle: 'style', gSoundscape: 'soundscape', gMusic: 'music', gAvoid: 'avoid', gTagMode: 'tagMode',
+    const G = { gDuration: 'duration', gTimeFormat: 'timeFormat', gStyle: 'style', gSoundscape: 'soundscape', gMusic: 'music', gAvoid: 'avoid', gTagMode: 'tagMode',
       gImgUse: 'imgUse', gImgLabel: 'imgLabel', gLastLabel: 'lastLabel', gVidUse: 'vidUse', gVidLabel: 'vidLabel', gPreserve: 'preserve',
     gSpeech: 'speechFormat', gLang: 'language' };
     function syncGlobals() { for (const [id, k] of Object.entries(G)) $(id).value = state[k]; durHint(); syncMode(); }
@@ -864,8 +994,6 @@
       $('panelV2V').classList.toggle('show', m === 'v2v');
       $('panelKeep').classList.toggle('show', keepApplies());
       $('lastWrap').style.visibility = state.imgUse === 'firstlast' ? '' : 'hidden';
-      const followsInput = (m === 'i2v' && state.imgUse !== 'ref') || (m === 'v2v' && state.vidUse !== 'motion');
-      $('gAspect').title = followsInput ? 'Not written into the prompt in this mode (the input decides the frame), but still sent to the aspect_ratio output' : '';
       $('modeHint').textContent = m === 't2v' ? ''
         : `Set a person's "Reference" (e.g. ${m === 'i2v' ? 'Image 1' : 'Video 1'}) to name them from the input instead of re-describing them. Upload the files with these names in the tool you use.`;
     }
@@ -929,7 +1057,7 @@
       const h = card.querySelector(':scope > h2');
       h.tabIndex = 0; h.setAttribute('role', 'button');
       h.title = 'Click to fold / unfold';
-      setFold(card, !!folds[card.dataset.fold]);
+      setFold(card, folds[card.dataset.fold] ?? true); // collapsed unless the user opened it
       h.addEventListener('click', e => { if (!e.target.closest('button, input, select')) setFold(card, !card.classList.contains('collapsed')); });
       h.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === h) { e.preventDefault(); setFold(card, !card.classList.contains('collapsed')); } });
     });
@@ -941,10 +1069,10 @@
       $('sceneInfo').textContent = s ? `· ${state.scenes.indexOf(s) + 1}. ${s.title || 'Scene'} (of ${state.scenes.length})` : '· no scene';
     }
 
-    function renderAll() { renderTimeline(); renderCast(); renderSceneEditor(); renderOutput(); }
+    function renderAll() { renderTimeline(); renderCast(); renderSceneEditor(); renderOutput(); renderWizard(); }
     function setState(next) {
       state = normalize(next);
-      selId = state.scenes[0]?.id; lastFocused = null; $('newRole').value = '';
+      selId = state.scenes[0]?.id; lastFocused = null; $('newRole').value = ''; closeWizard();
       syncGlobals(); renderAll();
     }
 

@@ -15,12 +15,11 @@ class H3VideoPromptEditor:
     def INPUT_TYPES(cls):
         return {"required": {"project": (PROJECT_TYPE, {})}}
 
-    RETURN_TYPES = ("STRING", "INT", "STRING")
-    RETURN_NAMES = ("prompt", "duration", "aspect_ratio")
+    RETURN_TYPES = ("STRING", "INT")
+    RETURN_NAMES = ("prompt", "duration")
     OUTPUT_TOOLTIPS = (
         "The generated H3 prompt (paragraphs separated by blank lines).",
         "Total duration in whole seconds.",
-        "Aspect ratio chosen in the editor, e.g. 16:9.",
     )
     FUNCTION = "build"
     CATEGORY = "MiniMax/H3"
@@ -47,8 +46,7 @@ class H3VideoPromptEditor:
             duration = max(1, int(round(float(data.get("duration") or 0))))
         except (TypeError, ValueError):
             duration = 1
-        aspect = str(data.get("aspect") or "16:9")
-        return (prompt, duration, aspect)
+        return (prompt, duration)
 
 
 NODE_CLASS_MAPPINGS = {"H3VideoPromptEditor": H3VideoPromptEditor}
